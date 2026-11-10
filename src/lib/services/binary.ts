@@ -1,6 +1,7 @@
 import type { ClientSession } from "mongoose";
 import {
   BinaryVolume,
+  BonusEntry,
   Member,
   PvEntry,
   VolumeEntry,
@@ -10,8 +11,10 @@ import {
 } from "../models";
 import { applyBps, isPv, pvToFcfaExact } from "../money";
 import { formatFcfa, type PackageId } from "../plan";
+import { payMatchingBonuses } from "./matching";
 import { notify } from "./notifications";
 import { getRules, type Rules } from "./rules";
+import { withTx } from "./tx";
 import { recordBonus } from "./wallet";
 
 /* ---- Pure calculation -------------------------------------------------- */
@@ -30,6 +33,25 @@ export function matchLegs(left: number, right: number, pairPv: number) {
 /** Binary bonus on matched volume: PV → FCFA, then the package rate, floored. */
 export function binaryBonus(matchedPv: number, pvValue: number, binaryBps: number) {
   return applyBps(pvToFcfaExact(matchedPv, pvValue), binaryBps);
+}
+
+/** The binary day runs midnight to midnight UTC (Lomé time). */
+export const dayStart = (now = new Date()) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+
+/** Pairs still payable today under a package's daily cap. 0 cap = unlimited. */
+export function pairsAllowed(pairs: number, paidToday: number, maxPerDay: number) {
+  if (maxPerDay <= 0) return pairs;
+  return Math.min(pairs, Math.max(0, maxPerDay - paidToday));
+}
+
+/** Binary pairs already paid to a member since the start of the day. */
+export async function pairsPaidToday(memberCode: string, session?: ClientSession, now = new Date()) {
+  const [row] = await BonusEntry.aggregate([
+    { $match: { member: memberCode, type: "BINARY", createdAt: { $gte: dayStart(now) } } },
+    { $group: { _id: null, pairs: { $sum: "$details.pairs" } } },
+  ]).session(session ?? null);
+  return (row?.pairs as number) ?? 0;
 }
 
 /* ---- PV ledger --------------------------------------------------------- */
@@ -132,8 +154,17 @@ export async function propagateVolume(entry: PvEntryDoc, session: ClientSession)
  * Matches whatever is waiting on a member's two legs. Inactive members keep
  * accumulating carry but are not paid until their package is confirmed;
  * activation calls this again.
+ *
+ * Each package is paid a limited number of pairs per day. Pairs beyond the
+ * cap are not lost: their volume stays on both legs and is matched the next
+ * time this runs on a later day.
  */
-export async function runMatching(memberCode: string, session: ClientSession, rules?: Rules) {
+export async function runMatching(
+  memberCode: string,
+  session: ClientSession,
+  rules?: Rules,
+  now = new Date()
+) {
   rules ??= await getRules(session);
   const member = await Member.findOne({ memberCode })
     .select("memberCode packageId status")
@@ -144,10 +175,20 @@ export async function runMatching(memberCode: string, session: ClientSession, ru
   const bv = await BinaryVolume.findOne({ member: memberCode }).session(session);
   if (!bv) return null;
 
-  const m = matchLegs(bv.carryLeft, bv.carryRight, rules.pairPv);
-  if (m.pairs === 0) return null;
+  const available = matchLegs(bv.carryLeft, bv.carryRight, rules.pairPv);
+  if (available.pairs === 0) return null;
 
   const pkg = rules.packages[member.packageId as PackageId];
+  const paidToday = await pairsPaidToday(memberCode, session, now);
+  const pairs = pairsAllowed(available.pairs, paidToday, pkg.maxPairsPerDay);
+  if (pairs === 0) return null;
+  const matchedPv = pairs * rules.pairPv;
+  const m = {
+    pairs,
+    matchedPv,
+    carryLeft: bv.carryLeft - matchedPv,
+    carryRight: bv.carryRight - matchedPv,
+  };
   const amount = binaryBonus(m.matchedPv, rules.pvValue, pkg.binaryBps);
   const cumulative = bv.matchedPv + m.matchedPv;
 
@@ -177,6 +218,9 @@ export async function runMatching(memberCode: string, session: ClientSession, ru
         matchedPv: m.matchedPv,
         carryLeftAfter: m.carryLeft,
         carryRightAfter: m.carryRight,
+        maxPairsPerDay: pkg.maxPairsPerDay,
+        pairsPaidToday: paidToday + m.pairs,
+        pairsHeldByCap: available.pairs - m.pairs,
         pvValue: rules.pvValue,
         package: member.packageId,
         rulesVersion: rules.version,
@@ -193,11 +237,35 @@ export async function runMatching(memberCode: string, session: ClientSession, ru
       memberCode,
       "binary_pair",
       `${m.pairs} nouvelle${m.pairs > 1 ? "s" : ""} paire${m.pairs > 1 ? "s" : ""} binaire${m.pairs > 1 ? "s" : ""}`,
-      `${m.matchedPv} PV appariés : ${formatFcfa(amount)} crédités.`,
+      `${m.matchedPv} PV appariés : ${formatFcfa(amount)} crédités.${
+        available.pairs > m.pairs
+          ? ` Plafond de ${pkg.maxPairsPerDay} paires par jour atteint : ${available.pairs - m.pairs} paire${available.pairs - m.pairs > 1 ? "s" : ""} en report.`
+          : ""
+      }`,
       "/dashboard/bonus?tab=binary"
+    );
+    await payMatchingBonuses(
+      memberCode,
+      { amount, key: `binary:${memberCode}:${cumulative}`, id: String(entry._id) },
+      rules,
+      session
     );
   }
   return entry;
+}
+
+/**
+ * Pays pairs that were held back by an earlier day's cap. Matching normally
+ * runs when volume arrives; this lets a member with volume already waiting on
+ * both legs be paid on a later day without needing new volume to trigger it.
+ */
+export async function releaseHeldPairs(memberCode: string) {
+  const [rules, bv] = await Promise.all([
+    getRules(),
+    BinaryVolume.findOne({ member: memberCode }).select("carryLeft carryRight").lean(),
+  ]);
+  if (!bv || Math.min(bv.carryLeft, bv.carryRight) < rules.pairPv) return null;
+  return withTx((session) => runMatching(memberCode, session));
 }
 
 export async function getBinaryState(memberCode: string) {

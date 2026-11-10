@@ -35,8 +35,11 @@ export function AwardCard({ result, generationLimit }: { result: AwardResult; ge
       <div className={s.section}>
         <span className={s.label}>{t.awards.conditions}</span>
         <ul className={s.reqs}>
-          {result.requirements.map((r) => (
+          {result.requirements.map((r, i) => (
             <li key={r.kind} data-met={r.met}>
+              {"either" in r && r.either && i > 0 && "either" in result.requirements[i - 1] ? (
+                <span className={s.label} style={{ display: "block", marginBottom: 6 }}>— {t.awards.or} —</span>
+              ) : null}
               {r.kind === "package" ? (
                 <span className={s.check}>
                   <Icon name={r.met ? "check" : "close"} size={14} />
@@ -50,12 +53,14 @@ export function AwardCard({ result, generationLimit }: { result: AwardResult; ge
                       ? `Atteindre la ${generationLimit}e génération`
                       : r.kind === "pv"
                         ? t.awards.pv
-                        : `Parrainer ${r.required} ${AWARD_BY_ID[r.award].nameFr}`
+                        : r.kind === "legs"
+                          ? t.awards.legs
+                          : `Parrainer ${r.required} ${AWARD_BY_ID[r.award].nameFr}`
                   }
                   value={
                     r.kind === "network"
                       ? t.awards.network(r.current, r.required)
-                      : `${formatNumber(r.current)} / ${formatNumber(r.required)}${r.kind === "pv" ? " PV" : ""}`
+                      : `${formatNumber(r.current)} / ${formatNumber(r.required)}${r.kind === "pv" || r.kind === "legs" ? " PV" : ""}`
                   }
                   ratio={r.ratio}
                 />

@@ -5,7 +5,9 @@ import {
   BINARY_DEPTH,
   FAST_CUMULATION,
   GENERATION_LIMIT,
+  MATCHING_GENERATIONS,
   PACKAGES,
+  SPONSORSHIP_GENERATIONS,
   PAIR_PV,
   PV_VALUE,
   type AwardId,
@@ -25,8 +27,15 @@ export type PackageRules = {
   name: string;
   pv: number;
   amount: number;
+  /** Sponsorship rate on G1, the people the member introduced personally. */
   directBps: number;
+  /** Sponsorship rates on G2 onwards, G2 first. Empty past the package's depth. */
+  generationBps: number[];
   binaryBps: number;
+  /** Binary pairs paid per day; pairs beyond it stay on the legs. 0 = no cap. */
+  maxPairsPerDay: number;
+  /** Matching bonus rates on the binary bonus of G1, G2, G3. */
+  matchingBps: number[];
   discountBps: number;
 };
 
@@ -34,6 +43,10 @@ export type AwardThresholds = {
   id: AwardId;
   minPackage: PackageId | null;
   networkPeople: number;
+  /** PV on each leg; an alternative to `networkPeople` when both are set. */
+  legPv: number;
+  /** FCFA credited to the wallet when the award unlocks. */
+  cash: number;
   sponsoredWith: { award: AwardId; count: number } | null;
   groupPv: number;
   reward: string[];
@@ -73,8 +86,11 @@ export function defaultRules(): Rules {
           name: p.name,
           pv: p.pv,
           amount: p.amount,
-          directBps: toBps(p.direct),
+          directBps: toBps(p.sponsorship[0] ?? 0),
+          generationBps: p.sponsorship.slice(1).map(toBps),
           binaryBps: toBps(p.binary),
+          maxPairsPerDay: p.maxPairsPerDay,
+          matchingBps: p.matching.map(toBps),
           discountBps: toBps(p.discount),
         },
       ])
@@ -87,6 +103,8 @@ export function defaultRules(): Rules {
       id: a.id,
       minPackage: a.minPackage,
       networkPeople: a.networkPeople,
+      legPv: a.legPv,
+      cash: a.cash,
       sponsoredWith: a.sponsoredWith,
       groupPv: a.groupPv,
       reward: a.reward,
@@ -100,6 +118,13 @@ const wholePositive = (n: unknown, what: string) => {
     throw new BusinessError(`${what} must be a whole number ≥ 0.`);
   }
   return n;
+};
+
+const bpsList = (v: unknown, max: number, what: string) => {
+  if (!Array.isArray(v) || v.length > max) {
+    throw new BusinessError(`${what} must be a list of at most ${max} rates.`);
+  }
+  return v.map((x) => assertBps(x as number));
 };
 
 /** Merges admin overrides onto the defaults, rejecting anything malformed. */
@@ -136,6 +161,12 @@ export function mergeRules(base: Rules, overrides: Record<string, unknown>): Rul
       if (p.amount !== undefined) target.amount = wholePositive(p.amount, `${id} price`);
       if (p.directBps !== undefined) target.directBps = assertBps(p.directBps);
       if (p.binaryBps !== undefined) target.binaryBps = assertBps(p.binaryBps);
+      if (p.generationBps !== undefined)
+        target.generationBps = bpsList(p.generationBps, SPONSORSHIP_GENERATIONS - 1, `${id} generations`);
+      if (p.matchingBps !== undefined)
+        target.matchingBps = bpsList(p.matchingBps, MATCHING_GENERATIONS, `${id} matching`);
+      if (p.maxPairsPerDay !== undefined)
+        target.maxPairsPerDay = wholePositive(p.maxPairsPerDay, `${id} pairs per day`);
       if (p.discountBps !== undefined) target.discountBps = assertBps(p.discountBps);
     }
   }
@@ -146,6 +177,8 @@ export function mergeRules(base: Rules, overrides: Record<string, unknown>): Rul
       if (a.networkPeople !== undefined)
         target.networkPeople = wholePositive(a.networkPeople, `${a.id} network`);
       if (a.groupPv !== undefined) target.groupPv = wholePositive(a.groupPv, `${a.id} PV`);
+      if (a.legPv !== undefined) target.legPv = wholePositive(a.legPv, `${a.id} leg PV`);
+      if (a.cash !== undefined) target.cash = wholePositive(a.cash, `${a.id} cash`);
       if (a.sponsoredWith?.count !== undefined && target.sponsoredWith)
         target.sponsoredWith.count = wholePositive(a.sponsoredWith.count, `${a.id} sponsored`);
       if (Array.isArray(a.reward)) target.reward = a.reward.map(String).slice(0, 6);

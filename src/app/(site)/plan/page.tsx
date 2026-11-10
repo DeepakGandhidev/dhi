@@ -3,9 +3,14 @@ import Link from "next/link";
 import { BinaryCalculator } from "@/components/BinaryCalculator";
 import { Generations } from "@/components/Generations";
 import { Reveal } from "@/components/Reveal";
+import { BinaryMatchingTable, SponsorshipTable } from "@/components/SponsorshipTable";
 import {
+  AWARD_BY_ID,
   PACKAGES,
   PACKAGE_BY_ID,
+  STAR_LEG_PV,
+  matchingEarnings,
+  sponsorshipEarnings,
   PAIR_PV,
   PV_VALUE,
   NETWORK_BELOW,
@@ -19,13 +24,15 @@ import styles from "./page.module.css";
 export const metadata: Metadata = {
   title: "The plan",
   description:
-    "How DHI pays: direct sponsorship from 25% to 50%, a 25 PV binary match to the fifth generation, the Fast Cumulation at 254 people, and personal purchase discounts.",
+    "How DHI pays: sponsorship commission across up to ten generations, a 25 PV binary match with a daily ceiling, a matching bonus on your line's binary, the Star bonus, and personal purchase discounts.",
 };
 
 const SECTIONS = [
-  { id: "direct", label: "Direct sponsorship" },
+  { id: "direct", label: "Sponsorship" },
   { id: "binary", label: "Binary bonus" },
+  { id: "matching", label: "Matching bonus" },
   { id: "generations", label: "Generations" },
+  { id: "star", label: "Star bonus" },
   { id: "fast", label: "Fast Cumulative" },
   { id: "discount", label: "Your discount" },
 ];
@@ -40,8 +47,9 @@ export default function PlanPage() {
           <div style={{ maxWidth: "62ch" }}>
             <h1 className={styles.title}>How the money moves</h1>
             <p className="lede">
-              DHI pays on four things: who you bring in, what your two legs match, how deep
-              your network runs, and what you buy yourself. One point of volume is always{" "}
+              DHI pays on five things: who you and your line bring in, what your two legs
+              match, what the people you sponsored earn on their own legs, how complete your
+              structure is, and what you buy yourself. One point of volume is always{" "}
               <span className="num">{PV_VALUE} FCFA</span> — that conversion never changes,
               so every figure below can be checked with a calculator.
             </p>
@@ -60,11 +68,12 @@ export default function PlanPage() {
       <section className="section section--tight" id="direct">
         <div className="shell">
           <div className={styles.head}>
-            <h2 className={styles.h2}>Direct sponsorship</h2>
+            <h2 className={styles.h2}>Direct and indirect sponsorship</h2>
             <p className="lede">
-              When someone joins directly under you, you earn a percentage of the PV value of
-              the package they bought. Your own package decides that percentage — this is the
-              single biggest reason to start higher than you think you need.
+              When someone you introduced joins, you earn a percentage of the PV value of the
+              package they bought — that is generation 1. When they introduce someone, you are
+              paid again on generation 2, and so on down your line. Your own package decides
+              both the rates and how many generations deep you are paid.
             </p>
           </div>
 
@@ -85,14 +94,27 @@ export default function PlanPage() {
 
           <p style={{ marginTop: 26, fontSize: "var(--t-s)", color: "var(--text-muted)" }}>
             Worked through: you hold {PACKAGE_BY_ID.thumb.name} at{" "}
-            {formatPct(PACKAGE_BY_ID.thumb.direct)}. Someone joins under you on{" "}
+            {formatPct(PACKAGE_BY_ID.thumb.direct)} on generation 1. Someone you introduced joins on{" "}
             {PACKAGE_BY_ID.middle.name} ({PACKAGE_BY_ID.middle.pv} PV ={" "}
             <span className="num">{formatFcfa(pvToFcfa(PACKAGE_BY_ID.middle.pv))}</span>). Your
             direct bonus is{" "}
             <span className="num">
-              {formatFcfa(pvToFcfa(PACKAGE_BY_ID.middle.pv) * PACKAGE_BY_ID.thumb.direct)}
+              {formatFcfa(sponsorshipEarnings(PACKAGE_BY_ID.thumb, PACKAGE_BY_ID.middle, 1).total)}
+            </span>
+            . If they then introduce another {PACKAGE_BY_ID.middle.name} member, that is your
+            generation 2 at {formatPct(PACKAGE_BY_ID.thumb.sponsorship[1])}:{" "}
+            <span className="num">
+              {formatFcfa(sponsorshipEarnings(PACKAGE_BY_ID.thumb, PACKAGE_BY_ID.middle, 2).total)}
             </span>
             .
+          </p>
+
+          <div style={{ marginTop: "clamp(28px, 4vw, 48px)" }}>
+            <SponsorshipTable />
+          </div>
+          <p style={{ marginTop: 18, fontSize: "var(--t-s)", color: "var(--text-muted)", maxWidth: "62ch" }}>
+            Generations here follow who introduced whom — not where people sit in the binary
+            tree. A dash means that package is not paid on that generation.
           </p>
         </div>
       </section>
@@ -154,6 +176,54 @@ export default function PlanPage() {
             <span className="num">50 PV</span> stays on the left, waiting for the right side to
             catch up. This is why balancing the legs matters more than growing one of them.
           </p>
+
+          <div style={{ marginTop: "clamp(28px, 4vw, 48px)" }}>
+            <BinaryMatchingTable />
+          </div>
+          <p style={{ marginTop: 18, fontSize: "var(--t-s)", color: "var(--text-muted)", maxWidth: "62ch" }}>
+            Each package is paid up to a set number of pairs per day —{" "}
+            {PACKAGES.map((p) => `${p.maxPairsPerDay} on ${p.name}`).join(", ")}. Pairs beyond
+            that stay on your legs and are paid on the following days. These limits are
+            theoretical maximums, not guaranteed earnings.
+          </p>
+        </div>
+      </section>
+
+      {/* Matching */}
+      <section className="section section--tight" id="matching">
+        <div className="shell">
+          <div className={styles.head}>
+            <h2 className={styles.h2}>The matching bonus</h2>
+            <p className="lede">
+              Reserved for {PACKAGE_BY_ID.ring.name}, {PACKAGE_BY_ID.middle.name} and{" "}
+              {PACKAGE_BY_ID.thumb.name}. When someone in your sponsorship line is paid a binary
+              bonus, you receive a percentage of it on top — nothing is taken from theirs.
+            </p>
+          </div>
+          <div className={styles.discountGrid}>
+            {PACKAGES.filter((p) => p.matching.length > 0).map((p) => (
+              <div className={styles.discountCell} key={p.id}>
+                <span className={`${styles.discountPct} num`}>
+                  {p.matching.map((r) => formatPct(r)).join(" · ")}
+                </span>
+                <span className={styles.discountName}>{p.name}</span>
+                <span className={styles.discountNote}>
+                  {p.matching.length === 1
+                    ? "On generation 1"
+                    : `On generations 1 to ${p.matching.length}`}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p style={{ marginTop: 26, fontSize: "var(--t-s)", color: "var(--text-muted)", maxWidth: "62ch" }}>
+            Worked through: a member you introduced (your G1) receives a binary bonus of{" "}
+            <span className="num">{formatFcfa(100_000)}</span>. At{" "}
+            {formatPct(PACKAGE_BY_ID.ring.matching[0])}, your matching bonus is{" "}
+            <span className="num">
+              {formatFcfa(matchingEarnings(PACKAGE_BY_ID.ring, 100_000, 1).total)}
+            </span>
+            .
+          </p>
         </div>
       </section>
 
@@ -169,6 +239,25 @@ export default function PlanPage() {
             </p>
           </div>
           <Generations />
+        </div>
+      </section>
+
+      {/* Star bonus */}
+      <section className="section section--tight" id="star" style={{ background: "var(--paper-deep)" }}>
+        <div className="shell">
+          <div className={styles.head}>
+            <h2 className={styles.h2}>The Star bonus</h2>
+            <p className="lede">
+              Paid automatically the moment you reach either one of two marks:{" "}
+              <span className="num">{NETWORK_BELOW}</span> people in your lineage, or{" "}
+              <span className="num">{STAR_LEG_PV.toLocaleString("en-US")} PV</span> accumulated
+              on your left and on your right. The reward is one computer and{" "}
+              <span className="num">{formatFcfa(AWARD_BY_ID.star.cash)}</span> in cash.
+            </p>
+          </div>
+          <Link href="/awards" className="btn btn--ghost">
+            See every award
+          </Link>
         </div>
       </section>
 
@@ -204,8 +293,9 @@ export default function PlanPage() {
           <div className={styles.head}>
             <h2 className={styles.h2}>What you pay for your own products</h2>
             <p className="lede">
-              Reorders are discounted at the same rate as your binary percentage. It is the
-              quietest part of the plan and the one active sellers feel most.
+              The personal purchase bonus: a reduction on everything you reorder, set by your
+              package. It is the quietest part of the plan and the one active sellers feel
+              most.
             </p>
           </div>
           <div className={styles.discountGrid}>

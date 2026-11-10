@@ -16,8 +16,9 @@ export const metadata: Metadata = { title: "Bonus" };
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  { id: "direct", label: "Parrainage direct", types: ["DIRECT_SPONSORSHIP"] },
+  { id: "direct", label: "Parrainage", types: ["DIRECT_SPONSORSHIP", "INDIRECT_SPONSORSHIP"] },
   { id: "binary", label: "Bonus binaire", types: ["BINARY"] },
+  { id: "matching", label: "Bonus de matching", types: ["MATCHING"] },
   { id: "fast", label: "Fast Cumulation", types: ["FAST_CUMULATION"] },
   { id: "affiliate", label: "Commissions marketplace", types: ["AFFILIATE_COMMISSION"] },
   { id: "other", label: "Autres bonus", types: ["AWARD", "ADJUSTMENT"] },
@@ -78,8 +79,36 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
           <p className={ui.pageSub} style={{ margin: 0 }}>
             Pour chaque personne que vous parrainez personnellement, vous recevez{" "}
             <strong>{formatBps(pkg.directBps)}</strong> (votre pack {pkg.name}) de la valeur PV de son
-            pack, au moment où son paiement est confirmé. Exemple : un pack Index (75 PV ={" "}
-            {formatFcfa(75 * rules.pvValue)}) vous rapporte {formatFcfa(applyBps(75 * rules.pvValue, pkg.directBps))}.
+            pack, au moment où son paiement est confirmé. Exemple : un pack{" "}
+            {rules.packages.index.name} ({rules.packages.index.pv} PV ={" "}
+            {formatFcfa(rules.packages.index.pv * rules.pvValue)}) vous rapporte{" "}
+            {formatFcfa(applyBps(rules.packages.index.pv * rules.pvValue, pkg.directBps))}.{" "}
+            {pkg.generationBps.length ? (
+              <>
+                Votre pack est aussi payé sur les générations suivantes de votre lignée de
+                parrainage :{" "}
+                <strong>{pkg.generationBps.map((bps, i) => `G${i + 2} ${formatBps(bps)}`).join(" · ")}</strong>.
+              </>
+            ) : null}
+          </p>
+        ) : tab.id === "matching" ? (
+          <p className={ui.pageSub} style={{ margin: 0 }}>
+            {pkg.matchingBps.length ? (
+              <>
+                Chaque fois qu&apos;un membre de votre lignée de parrainage reçoit un bonus binaire,
+                vous recevez un pourcentage de ce bonus :{" "}
+                <strong>{pkg.matchingBps.map((bps, i) => `G${i + 1} ${formatBps(bps)}`).join(" · ")}</strong>{" "}
+                (votre pack {pkg.name}). Exemple : un filleul direct reçoit{" "}
+                {formatFcfa(100_000)} de bonus binaire, vous recevez{" "}
+                {formatFcfa(applyBps(100_000, pkg.matchingBps[0]))}.
+              </>
+            ) : (
+              <>
+                Le bonus de matching est réservé aux packs {rules.packages.ring.name},{" "}
+                {rules.packages.middle.name} et {rules.packages.thumb.name}. Votre pack {pkg.name}{" "}
+                n&apos;y donne pas droit.
+              </>
+            )}
           </p>
         ) : tab.id === "binary" && extra ? (
           <div className={ui.formGrid}>
@@ -92,7 +121,9 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
             <p className={ui.pageSub} style={{ margin: 0 }}>
               {rules.pairPv} PV à gauche + {rules.pairPv} PV à droite = 1 paire. Seules les paires
               complètes sont payées ; le volume non apparié reste en report sur sa branche. Seul le
-              volume des {rules.generationLimit} premières générations compte.
+              volume des {rules.generationLimit} premières générations compte. Votre pack {pkg.name}{" "}
+              est payé sur {pkg.maxPairsPerDay} paires par jour au maximum ; les paires au-delà
+              restent en report et sont payées les jours suivants.
             </p>
           </div>
         ) : tab.id === "fast" && fast ? (
@@ -154,7 +185,15 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
                           G {d.leftBefore} / D {d.rightBefore} PV → {d.matchedPv} PV appariés → report G {d.carryLeftAfter} / D {d.carryRightAfter}
                         </span>
                       ) : null}
-                      {b.type === "DIRECT_SPONSORSHIP" ? (
+                      {b.type === "BINARY" && Number(d.pairsHeldByCap) > 0 ? (
+                        <span>Plafond journalier : {d.pairsHeldByCap} paire(s) en report</span>
+                      ) : null}
+                      {b.type === "MATCHING" ? (
+                        <span>
+                          G{d.generation} · {formatFcfa(Number(d.binaryBonus))} × {formatBps(b.rateBps)}
+                        </span>
+                      ) : null}
+                      {b.type === "DIRECT_SPONSORSHIP" || b.type === "INDIRECT_SPONSORSHIP" ? (
                         <span>
                           {d.recruitPv} PV × {formatFcfa(Number(d.pvValue))} × {formatBps(b.rateBps)}
                         </span>

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RateTable } from "@/components/RateTable";
-import { PACKAGES, formatFcfa, formatPct, pvToFcfa } from "@/lib/plan";
+import { PACKAGES, formatFcfa, formatPct, pvToFcfa, sponsorshipTotal } from "@/lib/plan";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "Packages",
   description:
-    "The five DHI membership packages — Little, Index, Ring, Middle and Thumb — with products, PV, price, and the rates each one unlocks.",
+    "The five DHI membership packages — Starter, Booster, Premium, Master and Infinity — with products, PV, price, and the rates each one unlocks.",
 };
 
 export default function PackagesPage() {
@@ -61,11 +61,25 @@ export default function PackagesPage() {
                   </div>
                   <div className={styles.rate}>
                     <span className={`${styles.rateNum} num`}>{formatPct(p.direct)}</span>
-                    <span className={styles.rateLabel}>Direct sponsorship</span>
+                    <span className={styles.rateLabel}>
+                      Direct sponsorship · {formatPct(sponsorshipTotal(p))} over G1–G{p.sponsorship.length}
+                    </span>
                   </div>
                   <div className={styles.rate}>
                     <span className={`${styles.rateNum} num`}>{formatPct(p.binary)}</span>
-                    <span className={styles.rateLabel}>Per 25 PV pair</span>
+                    <span className={styles.rateLabel}>
+                      Per 25 PV pair · up to {p.maxPairsPerDay} pairs a day
+                    </span>
+                  </div>
+                  <div className={styles.rate}>
+                    <span className={`${styles.rateNum} num`}>
+                      {p.matching.length ? p.matching.map((r) => formatPct(r)).join(" · ") : "—"}
+                    </span>
+                    <span className={styles.rateLabel}>
+                      {p.matching.length
+                        ? `Matching bonus, G1${p.matching.length > 1 ? `–G${p.matching.length}` : ""}`
+                        : "No matching bonus"}
+                    </span>
                   </div>
                   <div className={styles.rate}>
                     <span className={`${styles.rateNum} num`}>{formatPct(p.discount)}</span>

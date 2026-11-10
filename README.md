@@ -57,10 +57,23 @@ different numbers for the same thing.
 The calculators are derived, not hard-coded:
 
 - a pair is `25 PV` on each side, worth `25 × 500 = 12 500 FCFA`
-- the binary bonus is your package rate on that, so Thumb earns
-  `12 500 × 25% = 3 125 FCFA` per pair
-- pairs are limited by the weaker leg: `min(left, right) ÷ 25`
-- the direct bonus is your rate on the PV value of the package your recruit buys
+- the binary bonus is your package rate on that, so Infinity earns
+  `12 500 × 20% = 2 500 FCFA` per pair
+- pairs are limited by the weaker leg: `min(left, right) ÷ 25`, and by a daily
+  ceiling per package (4 / 12 / 36 / 108 / 200); pairs over the ceiling stay on
+  the legs and are paid on later days
+- the direct bonus (G1) is your rate on the PV value of the package your recruit buys
+- indirect sponsorship pays the same purchase up the sponsorship line, each
+  upline at their own package's rate for that generation (Starter to G3,
+  Booster G4, Premium G5, Master G7, Infinity G10)
+- the matching bonus pays Premium (G1), Master (G1–G2) and Infinity (G1–G3) a
+  share of the binary bonus earned by members in their sponsorship line
+- the Star bonus unlocks at 254 people **or** 3 175 PV on each leg, and credits
+  its 100 000 FCFA to the wallet automatically
+
+The packages are Starter, Booster, Premium, Master and Infinity. Their stored
+ids are still `little`, `index`, `ring`, `middle`, `thumb`, so existing members
+need no migration.
 
 ## Pages
 
@@ -213,7 +226,7 @@ All of these are single settings in `/admin` → Configuration or in [`plan.ts`]
 - **Generations** count the member as generation 1: eight generations = 254
   people below, 255 positions.
 - **Award PV** is group volume: own PV plus downline PV within eight generations.
-  Award packages are "at least" (a Thumb member qualifies for Middle requirements).
+  Award packages are "at least" (an Infinity member qualifies for Master requirements).
 - **Fast Cumulation** unlocks at 254 active people within eight generations. Its
   amount is not published, so it is 0 (qualification recorded) until set.
 - **Rounding**: amounts are whole FCFA and rates basis points; each payout is

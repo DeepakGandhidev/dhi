@@ -1,7 +1,7 @@
 import type { PipelineStage } from "mongoose";
 import { BonusEntry, Member, Order, Payout, PvEntry, type BonusType, type MemberDoc } from "../models";
 import { calculateMemberAwards, gradeOf } from "./awards";
-import { getBinaryState, groupPv, personalPv } from "./binary";
+import { getBinaryState, groupPv, pairsPaidToday, personalPv, releaseHeldPairs } from "./binary";
 import { fastCumulationProgress } from "./fastCumulation";
 import { getGenerationStats, networkSummary } from "./network";
 import { unreadCount } from "./notifications";
@@ -17,6 +17,10 @@ export async function getDashboard(memberCode: string) {
   const member = await Member.findOne({ memberCode }).lean<MemberDoc>();
   if (!member) return null;
   const rules = await getRules();
+  // Pairs held by yesterday's cap are paid as soon as the member looks.
+  if (member.status === "active") {
+    await releaseHeldPairs(memberCode).catch((err) => console.error("[dashboard] held pairs", err));
+  }
 
   const [own, group, network, generations, binary, wallet, earnings, awards, fast, unread, recent, packageOrder, sponsor] =
     await Promise.all([
@@ -36,6 +40,7 @@ export async function getDashboard(memberCode: string) {
         ? Member.findOne({ memberCode: member.sponsorCode }).select("fullName memberCode").lean<{ fullName: string; memberCode: string }>()
         : null,
     ]);
+  const pairsToday = await pairsPaidToday(memberCode);
 
   const pkg = rules.packages[member.packageId as PackageId];
   return {
@@ -63,6 +68,7 @@ export async function getDashboard(memberCode: string) {
     network,
     generations,
     binary,
+    binaryToday: { pairs: pairsToday, max: rules.packages[member.packageId as PackageId].maxPairsPerDay },
     wallet,
     earnings,
     awards: awards?.awards ?? [],

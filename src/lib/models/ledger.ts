@@ -129,6 +129,8 @@ export const VolumeEntry =
 
 export const BONUS_TYPES = [
   "DIRECT_SPONSORSHIP",
+  "INDIRECT_SPONSORSHIP",
+  "MATCHING",
   "BINARY",
   "FAST_CUMULATION",
   "AFFILIATE_COMMISSION",

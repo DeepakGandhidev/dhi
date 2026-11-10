@@ -69,6 +69,8 @@ export const fr = {
   } as Record<string, string>,
   bonusTypes: {
     DIRECT_SPONSORSHIP: "Parrainage direct",
+    INDIRECT_SPONSORSHIP: "Parrainage indirect",
+    MATCHING: "Bonus de matching",
     BINARY: "Bonus binaire",
     FAST_CUMULATION: "Fast Cumulation",
     AFFILIATE_COMMISSION: "Commission marketplace",
@@ -93,6 +95,8 @@ export const fr = {
     network: (c: number, r: number) => `${c} / ${r} personnes`,
     sponsored: (award: string) => `Parrainés ${award}`,
     pv: "PV cumulés",
+    legs: "PV cumulés sur chaque branche",
+    or: "ou",
     packageHeld: (pkg: string) => `Pack ${pkg} détenu`,
     packageMissing: (pkg: string) => `Pack ${pkg} requis`,
     missing: "Reste à faire",

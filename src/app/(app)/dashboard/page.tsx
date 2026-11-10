@@ -6,7 +6,7 @@ import { getDashboard } from "@/lib/services/dashboard";
 import { siteOrigin, referralLink } from "@/lib/origin";
 import { t } from "@/i18n/fr";
 import { formatBps, formatDate, formatFcfa, formatNumber, formatPv, formatSignedFcfa } from "@/lib/format";
-import { AWARD_BY_ID } from "@/lib/plan";
+import { AWARD_BY_ID, PACKAGE_BY_ID } from "@/lib/plan";
 import { Icon } from "@/components/portal/Icon";
 import { LegsCard } from "@/components/portal/LegsCard";
 import { CopyButton, ShareButtons } from "@/components/portal/Share";
@@ -113,12 +113,12 @@ export default async function DashboardHome() {
                   r.kind === "package" ? (
                     <p key="pkg" className={ui.rowMeta} style={{ margin: 0 }}>
                       <Icon name={r.met ? "check" : "lock"} size={14} />
-                      {r.met ? t.awards.packageHeld(r.required) : t.awards.packageMissing(r.required)}
+                      {r.met ? t.awards.packageHeld(PACKAGE_BY_ID[r.required].name) : t.awards.packageMissing(PACKAGE_BY_ID[r.required].name)}
                     </p>
                   ) : (
                     <ProgressBar
                       key={r.kind}
-                      label={r.kind === "network" ? "Réseau actif" : r.kind === "pv" ? t.awards.pv : t.awards.sponsored(AWARD_BY_ID[r.award].nameFr)}
+                      label={r.kind === "network" ? "Réseau actif" : r.kind === "pv" ? t.awards.pv : r.kind === "legs" ? `${t.awards.or} ${t.awards.legs}` : t.awards.sponsored(AWARD_BY_ID[r.award].nameFr)}
                       value={`${formatNumber(r.current)} / ${formatNumber(r.required)}`}
                       ratio={r.ratio}
                       tone={nextAward.award === "sapphire" ? "purple" : "gold"}
@@ -159,8 +159,26 @@ export default async function DashboardHome() {
             <dl className={ui.kv}>
               <dt>Parrainage direct</dt>
               <dd>{formatBps(d.package.directBps)}</dd>
+              <dt>Parrainage indirect</dt>
+              <dd>
+                {d.package.generationBps.length
+                  ? d.package.generationBps.map((bps, i) => `G${i + 2} ${formatBps(bps)}`).join(" · ")
+                  : "—"}
+              </dd>
               <dt>Bonus binaire</dt>
-              <dd>{formatBps(d.package.binaryBps)} par paire</dd>
+              <dd>
+                {formatBps(d.package.binaryBps)} par paire · {d.package.maxPairsPerDay} paires/jour max
+              </dd>
+              <dt>Paires payées aujourd&apos;hui</dt>
+              <dd>
+                {d.binaryToday.pairs} / {d.binaryToday.max}
+              </dd>
+              <dt>Bonus de matching</dt>
+              <dd>
+                {d.package.matchingBps.length
+                  ? d.package.matchingBps.map((bps, i) => `G${i + 1} ${formatBps(bps)}`).join(" · ")
+                  : "Packs Premium, Master et Infinity"}
+              </dd>
               <dt>Remise achats personnels</dt>
               <dd>{formatBps(d.package.discountBps)}</dd>
               <dt>Valeur du PV</dt>

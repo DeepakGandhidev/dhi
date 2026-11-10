@@ -14,6 +14,7 @@ const PKG_FIELDS = [
   ["amount", "Prix FCFA"],
   ["directBps", "Direct (pb)"],
   ["binaryBps", "Binaire (pb)"],
+  ["maxPairsPerDay", "Paires/jour max"],
   ["discountBps", "Remise (pb)"],
 ] as const;
 
@@ -66,6 +67,8 @@ export function ConfigPanel() {
         const x: Record<string, unknown> = { id: a.id };
         if (a.networkPeople !== def.networkPeople) x.networkPeople = a.networkPeople;
         if (a.groupPv !== def.groupPv) x.groupPv = a.groupPv;
+        if (a.legPv !== def.legPv) x.legPv = a.legPv;
+        if (a.cash !== def.cash) x.cash = a.cash;
         if (a.sponsoredWith && def.sponsoredWith && a.sponsoredWith.count !== def.sponsoredWith.count) x.sponsoredWith = { count: a.sponsoredWith.count };
         return Object.keys(x).length > 1 ? x : null;
       })
@@ -153,7 +156,7 @@ export function ConfigPanel() {
         <div className={ui.tableWrap}>
           <table className={ui.table}>
             <thead>
-              <tr><th>Award</th><th>Réseau actif</th><th>PV cumulés</th><th>Parrainés qualifiés</th></tr>
+              <tr><th>Award</th><th>Réseau actif</th><th>ou PV par branche</th><th>PV cumulés</th><th>Parrainés qualifiés</th><th>Espèces (FCFA)</th></tr>
             </thead>
             <tbody>
               {r.awards.map((a, i) => {
@@ -163,12 +166,14 @@ export function ConfigPanel() {
                   <tr key={a.id}>
                     <td><strong>{a.id}</strong></td>
                     <td>{input(a.networkPeople, (n) => upd({ networkPeople: n }), a.networkPeople !== def.networkPeople)}</td>
+                    <td>{input(a.legPv, (n) => upd({ legPv: n }), a.legPv !== def.legPv)}</td>
                     <td>{input(a.groupPv, (n) => upd({ groupPv: n }), a.groupPv !== def.groupPv)}</td>
                     <td>
                       {a.sponsoredWith
                         ? input(a.sponsoredWith.count, (n) => upd({ sponsoredWith: { ...a.sponsoredWith!, count: n } }), a.sponsoredWith.count !== def.sponsoredWith?.count)
                         : "—"}
                     </td>
+                    <td>{input(a.cash, (n) => upd({ cash: n }), a.cash !== def.cash)}</td>
                   </tr>
                 );
               })}

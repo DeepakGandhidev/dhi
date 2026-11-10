@@ -1,6 +1,7 @@
 import type { ClientSession } from "mongoose";
-import { Member, MemberAward, type MemberDoc } from "../models";
-import { AWARD_BY_ID, PACKAGE_RANK, type AwardId, type PackageId } from "../plan";
+import { BinaryVolume, Member, MemberAward, type MemberDoc } from "../models";
+import { AWARD_BY_ID, PACKAGE_BY_ID, PACKAGE_RANK, formatFcfa, type AwardId, type PackageId } from "../plan";
+import { recordBonus } from "./wallet";
 import { groupPv } from "./binary";
 import { downlineFilter } from "./network";
 import { notify } from "./notifications";
@@ -15,7 +16,9 @@ import { getRules, type AwardThresholds, type Rules } from "./rules";
 
 export type Requirement =
   | { kind: "package"; met: boolean; current: PackageId; required: PackageId }
-  | { kind: "network"; met: boolean; current: number; required: number; ratio: number }
+  | { kind: "network"; met: boolean; current: number; required: number; ratio: number; either?: boolean }
+  /** PV accumulated on the weaker leg, against the figure needed on each leg. */
+  | { kind: "legs"; met: boolean; current: number; required: number; ratio: number; either?: boolean }
   | {
       kind: "sponsored";
       met: boolean;
@@ -43,6 +46,8 @@ export type AwardInputs = {
   /** Only members with a confirmed package can unlock an award. */
   active: boolean;
   activeNetwork: number;
+  /** Lifetime PV on the weaker of the two legs. */
+  weakerLegPv: number;
   groupPv: number;
   /** For each award, how many personally sponsored members hold it. */
   sponsoredWithAward: Partial<Record<AwardId, number>>;
@@ -62,8 +67,10 @@ export function evaluateAward(t: AwardThresholds, input: AwardInputs): AwardResu
   if (t.minPackage) {
     const met = PACKAGE_RANK[input.packageId] >= PACKAGE_RANK[t.minPackage];
     requirements.push({ kind: "package", met, current: input.packageId, required: t.minPackage });
-    if (!met) missing.push(`Détenir le pack ${t.minPackage[0].toUpperCase()}${t.minPackage.slice(1)} ou supérieur`);
+    if (!met) missing.push(`Détenir le pack ${PACKAGE_BY_ID[t.minPackage].name} ou supérieur`);
   }
+  // People and leg volume are two routes to the same award: either is enough.
+  const either = t.networkPeople > 0 && t.legPv > 0;
   if (t.networkPeople > 0) {
     const met = input.activeNetwork >= t.networkPeople;
     requirements.push({
@@ -72,9 +79,28 @@ export function evaluateAward(t: AwardThresholds, input: AwardInputs): AwardResu
       current: input.activeNetwork,
       required: t.networkPeople,
       ratio: ratio(input.activeNetwork, t.networkPeople),
+      ...(either ? { either } : {}),
     });
-    if (!met)
+    if (!met && !either)
       missing.push(`${fr(t.networkPeople - input.activeNetwork)} personnes actives de plus dans votre réseau`);
+  }
+  if (t.legPv > 0) {
+    const met = input.weakerLegPv >= t.legPv;
+    requirements.push({
+      kind: "legs",
+      met,
+      current: input.weakerLegPv,
+      required: t.legPv,
+      ratio: ratio(input.weakerLegPv, t.legPv),
+      ...(either ? { either } : {}),
+    });
+    if (!met && !either)
+      missing.push(`${fr(t.legPv - input.weakerLegPv)} PV de plus sur votre jambe la plus faible`);
+  }
+  if (either && input.activeNetwork < t.networkPeople && input.weakerLegPv < t.legPv) {
+    missing.push(
+      `${fr(t.networkPeople - input.activeNetwork)} personnes actives de plus, ou ${fr(t.legPv - input.weakerLegPv)} PV de plus sur votre jambe la plus faible`
+    );
   }
   if (t.sponsoredWith) {
     const current = input.sponsoredWithAward[t.sponsoredWith.award] ?? 0;
@@ -106,7 +132,11 @@ export function evaluateAward(t: AwardThresholds, input: AwardInputs): AwardResu
     if (!met) missing.push(`Cumuler ${fr(t.groupPv - input.groupPv)} PV supplémentaires`);
   }
 
-  const eligible = requirements.every((r) => r.met);
+  const isEither = (r: Requirement) => "either" in r && r.either === true;
+  const alternatives = requirements.filter(isEither);
+  const eligible =
+    requirements.filter((r) => !isEither(r)).every((r) => r.met) &&
+    (alternatives.length === 0 || alternatives.some((r) => r.met));
   const unlockedAt = input.unlocked[t.id] ?? null;
   const packageBlocked = requirements.some((r) => r.kind === "package" && !r.met);
   const anyProgress = requirements.some((r) =>
@@ -150,6 +180,10 @@ export async function loadAwardInputs(
     downlineFilter(member, { levels: rules.binaryDepth, activeOnly: true })
   ).session(session ?? null);
   const pv = await groupPv(memberCode, session);
+  const legs = await BinaryVolume.findOne({ member: memberCode })
+    .select("totalLeft totalRight")
+    .session(session ?? null)
+    .lean<{ totalLeft: number; totalRight: number }>();
 
   const sponsoredCodes = (
     await Member.find({ sponsorCode: memberCode, status: "active" })
@@ -172,6 +206,7 @@ export async function loadAwardInputs(
     packageId: member.packageId as PackageId,
     active: member.status === "active",
     activeNetwork,
+    weakerLegPv: Math.max(0, Math.min(legs?.totalLeft ?? 0, legs?.totalRight ?? 0)),
     groupPv: pv,
     sponsoredWithAward: Object.fromEntries(sponsoredAwards.map((a) => [a._id, a.n])),
     unlocked: Object.fromEntries(own.map((a) => [a.award, a.unlockedAt])),
@@ -204,6 +239,7 @@ export async function evaluateAndUnlock(
 ): Promise<AwardId[]> {
   const result = await calculateMemberAwards(memberCode, session);
   if (!result || !result.inputs.active) return [];
+  const rules = await getRules(session);
   const unlocked: AwardId[] = [];
 
   for (const a of result.awards) {
@@ -221,12 +257,30 @@ export async function evaluateAndUnlock(
       { session }
     );
     unlocked.push(a.award);
+    // The cash part of a reward is paid straight to the wallet, once.
+    const cash = rules.awards.find((t) => t.id === a.award)?.cash ?? 0;
+    if (cash > 0) {
+      await recordBonus(
+        {
+          member: memberCode,
+          type: "AWARD",
+          amount: cash,
+          status: "approved",
+          sourceType: "milestone",
+          sourceId: `${memberCode}:${a.award}`,
+          details: { award: a.award, requirements: a.requirements, rulesVersion: rules.version },
+          description: `Bonus ${AWARD_BY_ID[a.award].nameFr} : ${formatFcfa(cash)} en espèces`,
+          key: `award:${memberCode}:${a.award}`,
+        },
+        session
+      );
+    }
     await notify(
       session,
       memberCode,
       "award_unlocked",
       `Award ${AWARD_BY_ID[a.award].nameFr} débloqué !`,
-      `Récompense : ${a.reward.join(", ")}. L'équipe DHI vous contactera pour la remise.`,
+      `Récompense : ${a.reward.join(", ")}.${cash > 0 ? ` Les ${formatFcfa(cash)} sont crédités sur votre portefeuille.` : ""} L'équipe DHI vous contactera pour la remise.`,
       "/dashboard/awards"
     );
   }

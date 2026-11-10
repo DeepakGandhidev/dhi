@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { BinaryVolume, BonusEntry, Member, MemberAward, Milestone, Notification, Order, PvEntry, VolumeEntry, Wallet } from "@/lib/models";
 import { activateMember } from "@/lib/services/members";
 import { getGenerationStats, getMemberGeneration, getNodeChildren, networkSummary } from "@/lib/services/network";
-import { groupPv, personalPv } from "@/lib/services/binary";
+import { groupPv, personalPv, releaseHeldPairs } from "@/lib/services/binary";
 import { calculateMemberAwards } from "@/lib/services/awards";
 import { getWallet, reconcileWallet, requestPayout, setPayoutStatus } from "@/lib/services/wallet";
 import { withTx } from "@/lib/services/tx";
@@ -73,11 +73,11 @@ describe("activation, PV and direct sponsorship", () => {
 
     expect(await personalPv(a)).toBe(75);
     const bonus = await BonusEntry.findOne({ member: root, type: "DIRECT_SPONSORSHIP" }).lean();
-    expect(bonus!.amount).toBe(13_125); // 75 × 500 × 35%
+    expect(bonus!.amount).toBe(7_875); // 75 × 500 × 21%
     expect(bonus!.status).toBe("approved");
     expect(bonus!.fromMember).toBe(a);
-    expect(bonus!.rateBps).toBe(3500);
-    expect((await getWallet(root)).available).toBe(13_125);
+    expect(bonus!.rateBps).toBe(2100);
+    expect((await getWallet(root)).available).toBe(7_875);
   });
 
   it("cannot activate twice or pay the direct bonus twice", async () => {
@@ -117,7 +117,7 @@ describe("binary bonus", () => {
     expect(bv).toMatchObject({ carryLeft: 50, carryRight: 0, matchedPv: 25, pairs: 1 });
 
     const bin = await BonusEntry.findOne({ member: root, type: "BINARY" }).lean();
-    expect(bin!.amount).toBe(2500); // 25 × 500 × 20%
+    expect(bin!.amount).toBe(2250); // 25 × 500 × 18%
     expect(bin!.details).toMatchObject({ leftBefore: 75, rightBefore: 25, matchedPv: 25, carryLeftAfter: 50, carryRightAfter: 0 });
 
     // The carried 50 PV is still there for the next right-side volume.
@@ -162,6 +162,107 @@ describe("binary bonus", () => {
     expect(stats!.currentGeneration).toBe(8);
     expect(stats!.beyondLimit).toBe(1);
     expect(stats!.generations.find((g) => g.generation === 8)!.pv).toBe(25);
+  });
+});
+
+describe("indirect sponsorship by generation", () => {
+  it("pays each upline its own package's rate for that generation, and stops at the package's depth", async () => {
+    // Sponsorship line: top (Infinity) → a (Premium) → b (Starter) → c (Starter) → d (Booster)
+    const top = await joinActive(undefined, "left", "thumb");
+    const a = await joinActive(top, "left", "ring");
+    const b = await joinActive(a, "left", "little");
+    const c = await joinActive(b, "left", "little");
+    const d = await joinActive(c, "left", "index"); // 75 PV = 37 500 FCFA
+
+    const from = (member: string, recruit: string) =>
+      BonusEntry.findOne({ member, fromMember: recruit, type: { $in: ["DIRECT_SPONSORSHIP", "INDIRECT_SPONSORSHIP"] } }).lean();
+
+    expect(await from(c, d)).toMatchObject({ type: "DIRECT_SPONSORSHIP", amount: 5_625, rateBps: 1500 }); // G1 15%
+    expect(await from(b, d)).toMatchObject({ type: "INDIRECT_SPONSORSHIP", generation: 2, amount: 1_125, rateBps: 300 });
+    expect(await from(a, d)).toMatchObject({ type: "INDIRECT_SPONSORSHIP", generation: 3, amount: 750, rateBps: 200 });
+    expect(await from(top, d)).toMatchObject({ type: "INDIRECT_SPONSORSHIP", generation: 4, amount: 750, rateBps: 200 });
+
+    // One more level: b is now G4 of the recruit, and Starter stops at G3.
+    const e = await joinActive(d, "left", "little"); // 25 PV = 12 500 FCFA
+    expect(await from(d, e)).toMatchObject({ amount: 2_250, rateBps: 1800 }); // Booster G1 18%
+    expect(await from(c, e)).toMatchObject({ generation: 2, amount: 375 });
+    expect(await from(b, e)).toMatchObject({ generation: 3, amount: 250 });
+    expect(await from(a, e)).toMatchObject({ generation: 4, amount: 250 }); // Premium G4 2%
+    expect(await from(top, e)).toMatchObject({ generation: 5, amount: 187, rateBps: 150 }); // 187.5 floored
+
+    const f = await joinActive(e, "left", "little");
+    expect(await from(b, f)).toBeNull(); // G4 for a Starter: nothing
+    expect(await from(a, f)).toMatchObject({ generation: 5, amount: 250 }); // Premium's last generation
+    expect(await getWallet(top)).toEqual(await reconcileWallet(top));
+  });
+
+  it("is paid once, and held as pending for an upline whose package is not confirmed", async () => {
+    const top = await joinActive(undefined, "left", "thumb");
+    const a = await join(top, "left", "ring"); // not yet paid
+    const b = await joinActive(a, "left", "little");
+    await joinActive(b, "left", "little");
+    const g2 = await BonusEntry.findOne({ member: a, type: "INDIRECT_SPONSORSHIP" }).lean();
+    expect(g2).toMatchObject({ status: "pending", generation: 2, amount: 375 });
+    await activateMember(a, "office");
+    expect((await BonusEntry.findOne({ _id: g2!._id }).lean())!.status).toBe("approved");
+    expect(await BonusEntry.countDocuments({ member: a, type: "INDIRECT_SPONSORSHIP" })).toBe(1);
+  });
+});
+
+describe("matching bonus", () => {
+  it("pays G1-G3 of the sponsorship line a share of a binary bonus, by package", async () => {
+    // top (Infinity) → m (Master) → p (Premium) → x (Premium) → s (Starter)
+    const top = await joinActive(undefined, "left", "thumb");
+    const m = await joinActive(top, "left", "middle");
+    const p = await joinActive(m, "left", "ring");
+    const x = await joinActive(p, "left", "ring");
+    const s = await joinActive(x, "left", "little");
+    await joinActive(x, "right", "little"); // x: 25 / 25 → 1 pair → 12 500 × 18% = 2 250
+
+    const bin = await BonusEntry.findOne({ member: x, type: "BINARY" }).lean();
+    expect(bin!.amount).toBe(2_250);
+    const match = (member: string) => BonusEntry.findOne({ member, type: "MATCHING", fromMember: x }).lean();
+    expect(await match(p)).toMatchObject({ generation: 1, rateBps: 200, amount: 45, status: "approved" });
+    expect(await match(m)).toMatchObject({ generation: 2, rateBps: 100, amount: 22 }); // 22.5 floored
+    expect(await match(top)).toMatchObject({ generation: 3, rateBps: 100, amount: 22 });
+    // The binary bonus itself is untouched.
+    expect((await getWallet(x)).lifetime).toBeGreaterThanOrEqual(2_250);
+
+    // s (Starter) earns a pair too; its sponsor x is Premium → G1 only, and s itself never matches.
+    await joinActive(s, "left", "little");
+    await joinActive(s, "right", "little");
+    expect(await BonusEntry.countDocuments({ member: s, type: "MATCHING" })).toBe(0);
+    const fromS = await BonusEntry.find({ type: "MATCHING", fromMember: s }).lean();
+    // s: 1 pair at 10% = 1 250 → x G1 2% = 25, p G2: Premium has no G2, m G3: Master has no G3
+    expect(fromS.map((e) => [e.member, e.amount])).toEqual([[x, 25]]);
+    expect(await getWallet(p)).toEqual(await reconcileWallet(p));
+  });
+});
+
+describe("daily pair cap", () => {
+  it("pays up to the package's pairs per day and carries the rest to a later day", async () => {
+    const root = await joinActive(undefined, "left", "little"); // Starter: 4 pairs a day
+    await joinActive(root, "left", "ring"); // 125 PV
+    await joinActive(root, "right", "ring"); // 125 PV → 5 pairs waiting
+
+    let bins = await BonusEntry.find({ member: root, type: "BINARY" }).lean();
+    expect(bins).toHaveLength(1);
+    expect(bins[0].amount).toBe(5_000); // 4 × 12 500 × 10%
+    expect(bins[0].details).toMatchObject({ pairs: 4, pairsHeldByCap: 1, maxPairsPerDay: 4, pairsPaidToday: 4 });
+    expect(await BinaryVolume.findOne({ member: root }).lean()).toMatchObject({ carryLeft: 25, carryRight: 25, pairs: 4 });
+
+    // Same day: nothing more is paid, and nothing is lost.
+    expect(await releaseHeldPairs(root)).toBeNull();
+    expect(await BinaryVolume.findOne({ member: root }).lean()).toMatchObject({ carryLeft: 25, carryRight: 25 });
+
+    // The next day the held pair is paid.
+    await BonusEntry.collection.updateOne({ _id: bins[0]._id }, { $set: { createdAt: new Date(Date.now() - 36 * 3600_000) } });
+    const late = await releaseHeldPairs(root);
+    expect(late!.amount).toBe(1_250);
+    bins = await BonusEntry.find({ member: root, type: "BINARY" }).lean();
+    expect(bins).toHaveLength(2);
+    expect(await BinaryVolume.findOne({ member: root }).lean()).toMatchObject({ carryLeft: 0, carryRight: 0, pairs: 5 });
+    expect(await getWallet(root)).toEqual(await reconcileWallet(root));
   });
 });
 
@@ -227,12 +328,25 @@ describe("awards", () => {
     await joinActive(s, "right", "little");
 
     expect(await MemberAward.exists({ member: s, award: "star" })).not.toBeNull();
+    // The cash part of the Star reward is credited once, automatically.
+    const cash = await BonusEntry.find({ member: s, type: "AWARD" }).lean();
+    expect(cash.map((c) => [c.amount, c.status])).toEqual([[100_000, "approved"]]);
     // top: Ring ✓, 1 sponsored Star ✓, group PV 125 + 75 ≥ 100 ✓
     expect(await MemberAward.exists({ member: top, award: "emerald" })).not.toBeNull();
 
     const result = await calculateMemberAwards(top);
     expect(result!.awards.find((a) => a.award === "emerald")!.status).toBe("unlocked");
     expect(result!.awards.find((a) => a.award === "diamond")!.status).toBe("locked"); // needs Middle
+  });
+
+  it("unlocks Star on leg volume alone, without the people", async () => {
+    await setRules({ awards: [{ id: "star", legPv: 100 }] }); // people stay at 254
+    const s = await joinActive(undefined, "left", "little");
+    await joinActive(s, "left", "ring"); // 125 PV left
+    expect(await MemberAward.exists({ member: s, award: "star" })).toBeNull();
+    await joinActive(s, "right", "ring"); // 125 PV right → both legs ≥ 100
+    expect(await MemberAward.exists({ member: s, award: "star" })).not.toBeNull();
+    expect(await BonusEntry.countDocuments({ member: s, type: "AWARD", amount: 100_000 })).toBe(1);
   });
 
   it("group PV is own PV plus downline volume within the limit", async () => {
@@ -255,7 +369,7 @@ describe("wallet and payouts", () => {
 
   it("holds a withdrawal, then settles it as paid or returns it on failure", async () => {
     const root = await joinActive(undefined, "left", "thumb");
-    await joinActive(root, "left", "thumb"); // 250 000 direct
+    await joinActive(root, "left", "thumb"); // 1 000 PV × 500 × 27% = 135 000 direct
     const before = await getWallet(root);
 
     const p1 = await withTx((s) => requestPayout(root, { amount: 100_000, method: "mobile_money", destination: "+22890000000" }, s));
@@ -263,7 +377,7 @@ describe("wallet and payouts", () => {
     await withTx((s) => setPayoutStatus(String(p1._id), "paid", "office", s, { providerRef: "TX1" }));
     expect(await getWallet(root)).toMatchObject({ locked: 0, withdrawn: 100_000 });
 
-    const p2 = await withTx((s) => requestPayout(root, { amount: 50_000, method: "mobile_money", destination: "+22890000000" }, s));
+    const p2 = await withTx((s) => requestPayout(root, { amount: 20_000, method: "mobile_money", destination: "+22890000000" }, s));
     await withTx((s) => setPayoutStatus(String(p2._id), "failed", "office", s, { reason: "Numéro invalide" }));
     expect(await getWallet(root)).toMatchObject({ available: before.available - 100_000, locked: 0 });
     expect(await getWallet(root)).toEqual(await reconcileWallet(root));
@@ -273,9 +387,9 @@ describe("wallet and payouts", () => {
 
   it("refuses more than the available balance, even when requests race", async () => {
     const root = await joinActive(undefined, "left", "thumb");
-    await joinActive(root, "left", "little"); // 25 × 500 × 50% = 6 250
+    await joinActive(root, "left", "index"); // 75 × 500 × 27% = 10 125
     const { available } = await getWallet(root);
-    expect(available).toBe(6_250);
+    expect(available).toBe(10_125);
     const tries = await Promise.allSettled(
       Array.from({ length: 4 }, () =>
         withTx((s) => requestPayout(root, { amount: 6_000, method: "mobile_money", destination: "+22890000000" }, s))
@@ -283,6 +397,6 @@ describe("wallet and payouts", () => {
     );
     expect(tries.filter((t) => t.status === "fulfilled")).toHaveLength(1);
     const w = await Wallet.findOne({ member: root }).lean();
-    expect(w!.available).toBe(250);
+    expect(w!.available).toBe(4_125);
   });
 });

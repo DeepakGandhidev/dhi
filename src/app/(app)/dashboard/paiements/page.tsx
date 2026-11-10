@@ -16,8 +16,10 @@ export const dynamic = "force-dynamic";
 
 const FILTERS: { id: string; label: string }[] = [
   { id: "", label: "Tout" },
-  { id: "DIRECT_SPONSORSHIP", label: "Parrainage" },
+  { id: "DIRECT_SPONSORSHIP", label: "Parrainage direct" },
+  { id: "INDIRECT_SPONSORSHIP", label: "Parrainage indirect" },
   { id: "BINARY", label: "Binaire" },
+  { id: "MATCHING", label: "Matching" },
   { id: "FAST_CUMULATION", label: "Fast Cumulation" },
   { id: "AFFILIATE_COMMISSION", label: "Commissions" },
   { id: "PAYOUT", label: "Retraits" },
@@ -59,8 +61,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <dl className={ui.kv}>
             <dt>Parrainage direct</dt>
             <dd>{formatFcfa(byType("DIRECT_SPONSORSHIP"))}</dd>
+            <dt>Parrainage indirect</dt>
+            <dd>{formatFcfa(byType("INDIRECT_SPONSORSHIP"))}</dd>
             <dt>Bonus binaire</dt>
             <dd>{formatFcfa(byType("BINARY"))}</dd>
+            <dt>Bonus de matching</dt>
+            <dd>{formatFcfa(byType("MATCHING"))}</dd>
             <dt>Fast Cumulation</dt>
             <dd>{formatFcfa(byType("FAST_CUMULATION"))}</dd>
             <dt>Commissions marketplace</dt>

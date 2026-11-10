@@ -155,6 +155,13 @@ export function BinaryCalculator() {
             </span>
           </div>
           <div className={styles.workRow}>
+            <span>Paid in one day</span>
+            <span className="num">
+              {calc.paidPairs} of {calc.pairs} · max {pkg.maxPairsPerDay} a day
+              {calc.heldPairs > 0 ? ` · ${calc.heldPairs} held for later` : ""}
+            </span>
+          </div>
+          <div className={styles.workRow}>
             <span>Carried forward</span>
             <span className="num">
               {calc.carryLeft} PV left · {calc.carryRight} PV right
@@ -164,7 +171,8 @@ export function BinaryCalculator() {
 
         <p className={styles.note}>
           The binary bonus is paid down to your eighth generation. Unmatched volume stays on
-          the leg and matches as soon as the other side catches up.
+          the leg and matches as soon as the other side catches up. Daily pair limits are
+          theoretical maximums, not guaranteed earnings.
         </p>
       </div>
     </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Awards } from "@/components/Awards";
 import { Generations } from "@/components/Generations";
-import { NETWORK_BELOW } from "@/lib/plan";
+import { AWARD_BY_ID, NETWORK_BELOW, STAR_LEG_PV, formatFcfa } from "@/lib/plan";
 
 export const metadata: Metadata = {
   title: "Awards",
@@ -20,8 +20,10 @@ export default function AwardsPage() {
               Star, Emerald, Diamond, Sapphire
             </h1>
             <p className="lede">
-              Star rewards a complete structure: {NETWORK_BELOW} active people through the
-              eighth generation. Emerald, Diamond and Sapphire then ask for a bigger package,
+              The Star bonus is paid automatically at either of two marks: {NETWORK_BELOW}{" "}
+              people in your lineage, or {STAR_LEG_PV.toLocaleString("en-US")} PV accumulated on
+              your left and on your right — one computer and{" "}
+              {formatFcfa(AWARD_BY_ID.star.cash)} in cash. Emerald, Diamond and Sapphire then ask for a bigger package,
               personally sponsored members who already hold the award below, and accumulated PV
               — a motorcycle, a car, then a house.
             </p>

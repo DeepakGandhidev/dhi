@@ -17,80 +17,113 @@ export type Package = {
   products: number;
   pv: number;
   amount: number;
-  direct: number; // direct sponsorship bonus, display only; money uses the *Bps fields
+  /**
+   * Sponsorship commission by generation of the sponsorship line, G1 first.
+   * G1 is the person you introduced yourself; G2 is who they introduced, and
+   * so on. A package with three entries earns nothing past G3.
+   */
+  sponsorship: number[];
+  direct: number; // G1 sponsorship rate (= sponsorship[0]); money uses the *Bps fields
   binary: number; // bonus per 25 PV pair
+  maxPairsPerDay: number; // binary pairs paid per day; the rest stays on the legs
+  /** Matching bonus: share of the binary bonus earned by your G1, G2, G3. */
+  matching: number[];
   discount: number; // discount on personal purchases
   blurb: string;
   height: number; // relative finger height in the hero, 0-1
 };
 
+/** Deepest sponsorship generation any package is paid on. */
+export const SPONSORSHIP_GENERATIONS = 10;
+/** Deepest generation the matching bonus reaches. */
+export const MATCHING_GENERATIONS = 3;
+
 export const PACKAGES: Package[] = [
   {
     id: "little",
-    name: "Little",
+    name: "Starter",
     finger: "Little finger",
     products: 1,
     pv: 25,
     amount: 25_600,
-    direct: 0.25,
+    sponsorship: [0.15, 0.03, 0.02],
+    direct: 0.15,
     binary: 0.1,
+    maxPairsPerDay: 4,
+    matching: [],
     discount: 0.1,
     blurb: "One product, one position. The smallest way to hold a place in the network.",
     height: 0.58,
   },
   {
     id: "index",
-    name: "Index",
+    name: "Booster",
     finger: "Index finger",
     products: 3,
     pv: 75,
     amount: 76_800,
-    direct: 0.3,
+    sponsorship: [0.18, 0.03, 0.02, 0.02],
+    direct: 0.18,
     binary: 0.15,
+    maxPairsPerDay: 12,
+    matching: [],
     discount: 0.15,
     blurb: "Three products. Enough stock to sell while you sponsor your first two people.",
     height: 0.84,
   },
   {
     id: "ring",
-    name: "Ring",
+    name: "Premium",
     finger: "Ring finger",
     products: 5,
     pv: 125,
     amount: 128_000,
-    direct: 0.35,
-    binary: 0.2,
+    sponsorship: [0.21, 0.03, 0.02, 0.02, 0.02],
+    direct: 0.21,
+    binary: 0.18,
+    maxPairsPerDay: 36,
+    matching: [0.02],
     discount: 0.2,
-    blurb: "Five products and a fifth of every pair. The package most members settle on.",
+    blurb: "Five products, five generations of sponsorship, and the first package with a matching bonus.",
     height: 0.92,
   },
   {
     id: "middle",
-    name: "Middle",
+    name: "Master",
     finger: "Middle finger",
     products: 16,
     pv: 400,
     amount: 409_600,
-    direct: 0.4,
-    binary: 0.225,
+    sponsorship: [0.24, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01],
+    direct: 0.24,
+    binary: 0.19,
+    maxPairsPerDay: 108,
+    matching: [0.02, 0.01],
     discount: 0.225,
-    blurb: "Sixteen products. Stock for a shop counter, and 40% on everyone you sponsor.",
+    blurb: "Sixteen products. Stock for a shop counter, and sponsorship paid through seven generations.",
     height: 1,
   },
   {
     id: "thumb",
-    name: "Thumb",
+    name: "Infinity",
     finger: "Thumb",
     products: 64,
     pv: 1_000,
     amount: 1_000_000,
-    direct: 0.5,
-    binary: 0.25,
+    sponsorship: [0.27, 0.04, 0.03, 0.02, 0.015, 0.01, 0.005, 0.005, 0.0025, 0.0025],
+    direct: 0.27,
+    binary: 0.2,
+    maxPairsPerDay: 200,
+    matching: [0.02, 0.02, 0.01],
     discount: 0.25,
-    blurb: "Sixty-four products and every rate at its ceiling. Half of each direct sponsorship.",
+    blurb: "Sixty-four products and every rate at its ceiling: ten generations of sponsorship, three of matching.",
     height: 0.66,
   },
 ];
+
+/** Everything a package pays across its sponsorship generations (Starter: 20%). */
+export const sponsorshipTotal = (p: Package) =>
+  Math.round(p.sponsorship.reduce((n, r) => n + r, 0) * 10_000) / 10_000;
 
 export const PACKAGE_BY_ID = Object.fromEntries(
   PACKAGES.map((p) => [p.id, p])
@@ -114,6 +147,12 @@ export const GENERATIONS = Array.from({ length: BINARY_DEPTH }, (_, i) => ({
 export const NETWORK_BELOW = GENERATIONS.reduce((n, g) => n + g.people, 0); // 254
 export const NETWORK_TOTAL = NETWORK_BELOW + 1; // 255 positions including you
 
+/**
+ * The Star bonus volume route: 127 positions a side at 25 PV each, i.e. the
+ * same full structure as the 254 people, counted in PV instead.
+ */
+export const STAR_LEG_PV = (NETWORK_BELOW / 2) * PAIR_PV; // 3 175
+
 /** Package ladder, weakest first. Awards ask for "at least" a package. */
 export const PACKAGE_RANK: Record<PackageId, number> = {
   little: 1,
@@ -135,6 +174,13 @@ export type AwardRule = {
   minPackage: PackageId | null;
   /** Active people required within the generation limit. */
   networkPeople: number;
+  /**
+   * PV accumulated on EACH leg. When set together with `networkPeople`, either
+   * one qualifies: the people or the volume.
+   */
+  legPv: number;
+  /** Cash part of the reward, credited to the wallet when the award unlocks. */
+  cash: number;
   /** Personally sponsored members who must already hold this award. */
   sponsoredWith: { award: AwardId; count: number } | null;
   /** Group volume: own PV plus downline PV within the generation limit. */
@@ -152,11 +198,13 @@ export const AWARDS: AwardRule[] = [
     stone: "#FFB627",
     minPackage: null,
     networkPeople: NETWORK_BELOW,
+    legPv: STAR_LEG_PV,
+    cash: 100_000,
     sponsoredWith: null,
     groupPv: 0,
-    reward: ["1 ordinateur portable", "100 000 FCFA", "Des produits"],
-    requirement: "Reach the 8th generation",
-    detail: `${NETWORK_BELOW} active people below you, on any package. Reward: a laptop, 100 000 FCFA and products.`,
+    reward: ["1 ordinateur", "100 000 FCFA en espèces"],
+    requirement: `${NETWORK_BELOW} people in your lineage, or ${STAR_LEG_PV.toLocaleString("en-US")} PV on each leg`,
+    detail: `${NETWORK_BELOW} active people below you, or ${STAR_LEG_PV.toLocaleString("en-US")} PV accumulated on both your left and your right leg — whichever comes first, on any package. Reward: a computer and 100 000 FCFA in cash.`,
   },
   {
     id: "emerald",
@@ -165,11 +213,13 @@ export const AWARDS: AwardRule[] = [
     stone: "#12907A",
     minPackage: "ring",
     networkPeople: 0,
+    legPv: 0,
+    cash: 0,
     sponsoredWith: { award: "star", count: 1 },
     groupPv: 15_000,
     reward: ["Une moto"],
-    requirement: "Hold Ring, sponsor 1 Star, accumulate 15 000 PV",
-    detail: "Ring package or above, one personally sponsored member at Star, and 15 000 PV. Reward: a motorcycle.",
+    requirement: "Hold Premium, sponsor 1 Star, accumulate 15 000 PV",
+    detail: "Premium package or above, one personally sponsored member at Star, and 15 000 PV. Reward: a motorcycle.",
   },
   {
     id: "diamond",
@@ -178,11 +228,13 @@ export const AWARDS: AwardRule[] = [
     stone: "#8FA3D9",
     minPackage: "middle",
     networkPeople: 0,
+    legPv: 0,
+    cash: 0,
     sponsoredWith: { award: "emerald", count: 2 },
     groupPv: 30_000,
     reward: ["Une voiture"],
-    requirement: "Hold Middle, sponsor 2 Emeralds, accumulate 30 000 PV",
-    detail: "Middle package or above, two personally sponsored members at Emerald, and 30 000 PV. Reward: a car.",
+    requirement: "Hold Master, sponsor 2 Emeralds, accumulate 30 000 PV",
+    detail: "Master package or above, two personally sponsored members at Emerald, and 30 000 PV. Reward: a car.",
   },
   {
     id: "sapphire",
@@ -191,11 +243,13 @@ export const AWARDS: AwardRule[] = [
     stone: "#7B4FD6",
     minPackage: "thumb",
     networkPeople: 0,
+    legPv: 0,
+    cash: 0,
     sponsoredWith: { award: "diamond", count: 4 },
     groupPv: 65_000,
     reward: ["Une maison"],
-    requirement: "Hold Thumb, sponsor 4 Diamonds, accumulate 65 000 PV",
-    detail: "Thumb package, four personally sponsored members at Diamond, and 65 000 PV. Reward: a house.",
+    requirement: "Hold Infinity, sponsor 4 Diamonds, accumulate 65 000 PV",
+    detail: "Infinity package, four personally sponsored members at Diamond, and 65 000 PV. Reward: a house.",
   },
 ];
 
@@ -239,15 +293,32 @@ export function pairsFrom(leftPv: number, rightPv: number) {
   } as const;
 }
 
-/** Binary earnings for a package given both legs. */
+/**
+ * Binary earnings for a package given both legs, for one day: pairs over the
+ * package's daily ceiling are held on the legs, not paid and not lost.
+ */
 export function binaryEarnings(pkg: Package, leftPv: number, rightPv: number) {
   const p = pairsFrom(leftPv, rightPv);
-  const perPair = pvToFcfa(PAIR_PV) * pkg.binary; // e.g. 12 500 x 20%
-  return { ...p, perPair, total: perPair * p.pairs };
+  const perPair = pvToFcfa(PAIR_PV) * pkg.binary; // e.g. 12 500 x 18%
+  const paidPairs = Math.min(p.pairs, pkg.maxPairsPerDay);
+  return { ...p, perPair, paidPairs, heldPairs: p.pairs - paidPairs, total: perPair * paidPairs };
 }
 
-/** Direct sponsorship bonus: your rate on the PV value of their package. */
+/** Direct sponsorship bonus (G1): your rate on the PV value of their package. */
 export function directEarnings(sponsor: Package, recruit: Package) {
   const base = pvToFcfa(recruit.pv);
   return { base, rate: sponsor.direct, total: base * sponsor.direct };
+}
+
+/** Sponsorship commission for one generation; 0 past the package's depth. */
+export function sponsorshipEarnings(earner: Package, recruit: Package, generation: number) {
+  const base = pvToFcfa(recruit.pv);
+  const rate = earner.sponsorship[generation - 1] ?? 0;
+  return { base, rate, total: base * rate };
+}
+
+/** Matching bonus: your rate on a binary bonus earned in your G1-G3. */
+export function matchingEarnings(earner: Package, binaryBonus: number, generation: number) {
+  const rate = earner.matching[generation - 1] ?? 0;
+  return { rate, total: binaryBonus * rate };
 }

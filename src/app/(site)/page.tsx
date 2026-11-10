@@ -67,8 +67,8 @@ export default function Home() {
               </p>
               <p className="lede">
                 Your package also sets your own discount, from{" "}
-                {formatPct(PACKAGE_BY_ID.little.discount)} on Little to{" "}
-                {formatPct(PACKAGE_BY_ID.thumb.discount)} on Thumb, on everything you reorder.
+                {formatPct(PACKAGE_BY_ID.little.discount)} on {PACKAGE_BY_ID.little.name} to{" "}
+                {formatPct(PACKAGE_BY_ID.thumb.discount)} on {PACKAGE_BY_ID.thumb.name}, on everything you reorder.
               </p>
               <Link href="/packages" className="btn btn--ghost">
                 Compare the five packages
@@ -84,8 +84,9 @@ export default function Home() {
           <div className={styles.head}>
             <h2 className={styles.headTitle}>The whole plan on one screen</h2>
             <p className="lede">
-              Five packages, three ways each one pays. Bigger packages cost more and return a
-              higher percentage on the same activity.
+              Five packages and everything each one pays: sponsorship across generations,
+              the binary, the matching bonus and your own discount. Bigger packages cost more,
+              pay deeper and return a higher percentage on the same activity.
             </p>
           </div>
           <RateTable />
@@ -112,15 +113,15 @@ export default function Home() {
         <div className="shell">
           <div className={styles.example}>
             <div>
-              <h2 className={styles.headTitle}>One month on a Ring package</h2>
+              <h2 className={styles.headTitle}>One month on a {ring.name} package</h2>
               <p className="lede">
-                You sponsored one person on an Index package. Your left leg built{" "}
+                You sponsored one person on a {PACKAGE_BY_ID.index.name} package. Your left leg built{" "}
                 <span className="num">100 PV</span>, your right leg{" "}
                 <span className="num">50 PV</span>. Here is the arithmetic, with nothing
                 hidden.
               </p>
               <p style={{ fontSize: "var(--t-s)", color: "var(--text-muted)" }}>
-                Ring pays {formatPct(ring.direct)} on direct sponsorship and{" "}
+                {ring.name} pays {formatPct(ring.direct)} on direct sponsorship and{" "}
                 {formatPct(ring.binary)} on each pair. One pair is{" "}
                 <span className="num">{PAIR_PV} × {PV_VALUE} = {formatFcfa(pvToFcfa(PAIR_PV))}</span>,
                 so {formatPct(ring.binary)} of it is{" "}
@@ -130,7 +131,7 @@ export default function Home() {
 
             <div className={styles.sum}>
               <div className={styles.sumLine}>
-                <span>Direct bonus — one Index recruit ({PACKAGE_BY_ID.index.pv} PV)</span>
+                <span>Direct bonus — one {PACKAGE_BY_ID.index.name} recruit ({PACKAGE_BY_ID.index.pv} PV)</span>
                 <span className="num">{formatFcfa(direct.total)}</span>
               </div>
               <div className={styles.sumLine}>
@@ -190,10 +191,10 @@ export default function Home() {
                 tone="warm"
               />
               <blockquote className={styles.voiceQuote}>
-                “I started on Index with three products and sold them in a week. The second
+                “I started on Booster with three products and sold them in a week. The second
                 month I understood that my weak leg was the whole job.”
               </blockquote>
-              <span className={styles.voiceWho}>Ring member, Douala · two years with DHI</span>
+              <span className={styles.voiceWho}>Premium member, Douala · two years with DHI</span>
             </div>
 
             <div className={styles.voice}>
@@ -206,10 +207,10 @@ export default function Home() {
                 tone="indigo"
               />
               <blockquote className={styles.voiceQuote}>
-                “Thumb was a serious decision. Sixty-four products is a shop. But at 50% on
-                every person I sponsor, it paid for itself before the stock ran out.”
+                “Infinity was a serious decision. Sixty-four products is a shop. But with every
+                rate at its ceiling, it paid for itself before the stock ran out.”
               </blockquote>
-              <span className={styles.voiceWho}>Thumb member, Yaoundé · Sapphire award</span>
+              <span className={styles.voiceWho}>Infinity member, Yaoundé · Sapphire award</span>
             </div>
 
             <div className={`${styles.voice} ${styles.voiceWide}`}>

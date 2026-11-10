@@ -53,7 +53,7 @@ export function Overview({ go }: { go: (tab: string) => void }) {
         <section className={ui.card}>
           <h2 className={ui.sectionTitle}>Bonus par type (crédités)</h2>
           <dl className={ui.kv}>
-            {["DIRECT_SPONSORSHIP", "BINARY", "FAST_CUMULATION", "AFFILIATE_COMMISSION", "AWARD", "ADJUSTMENT"].map((k) => (
+            {["DIRECT_SPONSORSHIP", "INDIRECT_SPONSORSHIP", "BINARY", "MATCHING", "FAST_CUMULATION", "AFFILIATE_COMMISSION", "AWARD", "ADJUSTMENT"].map((k) => (
               <div key={k} style={{ display: "contents" }}>
                 <dt>{t.bonusTypes[k]}</dt>
                 <dd>{formatFcfa(sumBonus(k))}</dd>

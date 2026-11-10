@@ -9,8 +9,7 @@ import {
   formatPct,
   NETWORK_TOTAL,
   PV_VALUE,
-  type PackageId,
-} from "@/lib/plan";
+  type PackageId, sponsorshipTotal } from "@/lib/plan";
 
 /* Anatomical order, left to right: thumb, index, middle, ring, little. */
 const HAND_ORDER: PackageId[] = ["thumb", "index", "middle", "ring", "little"];
@@ -53,8 +52,8 @@ export function HandHero() {
                 <span className={styles.factLabel}>Eight generations, you included</span>
               </div>
               <div className={styles.fact}>
-                <span className={`${styles.factNum} num`}>Up to 50%</span>
-                <span className={styles.factLabel}>Direct sponsorship bonus</span>
+                <span className={`${styles.factNum} num`}>Up to {formatPct(Math.max(...PACKAGES.map(sponsorshipTotal)))}</span>
+                <span className={styles.factLabel}>Sponsorship, across generations</span>
               </div>
             </div>
           </div>
