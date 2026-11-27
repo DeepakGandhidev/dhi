@@ -45,7 +45,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
     getRules(),
   ]);
   const byType = (k: string) => earnings[k]?.approved ?? 0;
-  const other = (earnings.AWARD?.approved ?? 0) + (earnings.ADJUSTMENT?.approved ?? 0);
+  const other =
+    (earnings.REGISTRATION?.approved ?? 0) + (earnings.AWARD?.approved ?? 0) + (earnings.ADJUSTMENT?.approved ?? 0);
 
   return (
     <div className={ui.page}>

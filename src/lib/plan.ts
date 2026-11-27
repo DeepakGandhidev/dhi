@@ -48,6 +48,8 @@ export type Package = {
    * plan bonus their own sponsor is credited.
    */
   mutualSupport: number;
+  /** Registration bonus: FCFA paid to a member on this pack for each person they register. */
+  registration: number;
   blurb: string;
   height: number; // relative finger height in the hero, 0-1
 };
@@ -74,6 +76,7 @@ export const PACKAGES: Package[] = [
     purchaseGenerations: [0.02],
     upgrade: 0.1,
     mutualSupport: 0.01,
+    registration: 0,
     blurb: "One product, one position. The smallest way to hold a place in the network.",
     height: 0.58,
   },
@@ -93,6 +96,7 @@ export const PACKAGES: Package[] = [
     purchaseGenerations: [0.025, 0.01, 0.005],
     upgrade: 0.15,
     mutualSupport: 0.02,
+    registration: 0,
     blurb: "Three products. Enough stock to sell while you sponsor your first two people.",
     height: 0.84,
   },
@@ -112,6 +116,7 @@ export const PACKAGES: Package[] = [
     purchaseGenerations: [0.03, 0.015, 0.01, 0.005, 0.005],
     upgrade: 0.2,
     mutualSupport: 0.03,
+    registration: 0,
     blurb: "Five products, five generations of sponsorship, and the first package with a matching bonus.",
     height: 0.92,
   },
@@ -131,6 +136,7 @@ export const PACKAGES: Package[] = [
     purchaseGenerations: [0.035, 0.02, 0.015, 0.01, 0.005, 0.005, 0.005],
     upgrade: 0.225,
     mutualSupport: 0.04,
+    registration: 0,
     blurb: "Sixteen products. Stock for a shop counter, and sponsorship paid through seven generations.",
     height: 1,
   },
@@ -150,6 +156,7 @@ export const PACKAGES: Package[] = [
     purchaseGenerations: [0.04, 0.025, 0.02, 0.015, 0.01, 0.0075, 0.005, 0.005, 0.005, 0.005],
     upgrade: 0.25,
     mutualSupport: 0.05,
+    registration: 210,
     blurb: "Sixty-four products and every rate at its ceiling: ten generations of sponsorship, three of matching.",
     height: 0.66,
   },

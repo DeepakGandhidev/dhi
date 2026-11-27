@@ -390,9 +390,9 @@ describe("wallet and payouts", () => {
 
   it("refuses more than the available balance, even when requests race", async () => {
     const root = await joinActive(undefined, "left", "thumb");
-    await joinActive(root, "left", "index"); // 75 × 500 × 27% = 10 125
+    await joinActive(root, "left", "index"); // 75 × 500 × 27% = 10 125, plus the 210 F registration bonus
     const { available } = await getWallet(root);
-    expect(available).toBe(10_125);
+    expect(available).toBe(10_335);
     const tries = await Promise.allSettled(
       Array.from({ length: 4 }, () =>
         withTx((s) => requestPayout(root, { amount: 6_000, method: "mobile_money", destination: "+22890000000" }, s))
@@ -400,6 +400,6 @@ describe("wallet and payouts", () => {
     );
     expect(tries.filter((t) => t.status === "fulfilled")).toHaveLength(1);
     const w = await Wallet.findOne({ member: root }).lean();
-    expect(w!.available).toBe(4_125);
+    expect(w!.available).toBe(4_335);
   });
 });

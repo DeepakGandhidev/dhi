@@ -153,6 +153,43 @@ export async function payDirectBonus(
 
   await payGenerationBonuses(recruit, sponsor.memberCode, orderId, session);
 
+  // Registration bonus ("bonus de saisie"): a flat amount per person
+  // registered, for sponsors whose pack carries one (Infinity: 210 FCFA).
+  // Paid on the recruit's confirmed package, so an abandoned sign-up pays nothing.
+  if (sponsorPkg.registrationBonus > 0) {
+    const reg = await recordBonus(
+      {
+        member: sponsor.memberCode,
+        type: "REGISTRATION",
+        amount: sponsorPkg.registrationBonus,
+        status: active ? "approved" : "pending",
+        sourceType: "member",
+        sourceId: recruit.memberCode,
+        fromMember: recruit.memberCode,
+        generation: 1,
+        details: {
+          order: orderId,
+          sponsorPackage: sponsor.packageId,
+          pendingReason: active ? null : "sponsor_inactive",
+          rulesVersion: rules.version,
+        },
+        description: `Bonus de saisie : enregistrement de ${recruit.fullName}`,
+        key: `registration:${recruit.memberCode}`,
+      },
+      session
+    );
+    if (reg) {
+      await notify(
+        session,
+        sponsor.memberCode,
+        "bonus_earned",
+        "Bonus de saisie",
+        `${recruit.fullName} est enregistré : ${formatFcfa(sponsorPkg.registrationBonus)}.`,
+        "/dashboard/bonus?tab=other"
+      );
+    }
+  }
+
   if (entry) {
     await notify(
       session,

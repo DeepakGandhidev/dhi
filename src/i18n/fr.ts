@@ -74,6 +74,7 @@ export const fr = {
     GENERATIONAL_PURCHASE: "Bonus générationnel",
     UPGRADE: "Bonus upgrade",
     MUTUAL_SUPPORT: "Bonus d'entraide",
+    REGISTRATION: "Bonus de saisie",
     BINARY: "Bonus binaire",
     FAST_CUMULATION: "Fast Cumulation",
     AFFILIATE_COMMISSION: "Commission marketplace",

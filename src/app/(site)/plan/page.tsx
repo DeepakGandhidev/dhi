@@ -360,6 +360,14 @@ export default function PlanPage() {
             {formatPct(PACKAGE_BY_ID.middle.mutualSupport)}:{" "}
             <span className="num">{formatFcfa(100_000 * PACKAGE_BY_ID.middle.mutualSupport)}</span>.
           </p>
+          <div className={styles.head} style={{ marginTop: "clamp(28px, 4vw, 48px)" }}>
+            <h3 className={styles.h2} style={{ fontSize: "var(--t-l)" }}>Registration bonus</h3>
+            <p className="lede">
+              Holders of the {PACKAGE_BY_ID.thumb.name} pack receive{" "}
+              <span className="num">{formatFcfa(PACKAGE_BY_ID.thumb.registration)}</span> for every person they
+              register, paid once that person&apos;s pack is confirmed.
+            </p>
+          </div>
         </div>
       </section>
 

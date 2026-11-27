@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { AffiliateClick, BinaryVolume, BonusEntry, Member, Product, PvEntry } from "@/lib/models";
+import { AffiliateClick, BinaryVolume, BonusEntry, Category, Member, Product, PvEntry } from "@/lib/models";
 import { affiliateStats, recordClick } from "@/lib/services/affiliate";
 import { canReview, setCartItem, submitReview } from "@/lib/services/catalog";
 import { placeOrder, priceItems, setOrderStatus } from "@/lib/services/orders";
@@ -170,23 +170,38 @@ describe("reviews", () => {
 });
 
 describe("DHI catalogue", () => {
-  it("loads the 28 products once, keeps admin edits, and hides demo rows", async () => {
-    const { seedDemoCatalog } = await import("@/lib/demoCatalog");
-    const { listProducts, listCategories } = await import("@/lib/services/catalog");
-    await seedDemoCatalog(); // a store that already had the demo set
-    const first = await listProducts({ perPage: 48 });
-    expect(first.total).toBe(28);
-    expect(first.items[0].name).toBe("Coenzyme Q10 (CoQ10)");
-    expect(first.items.every((p) => !p.demo)).toBe(true);
-    const gel = await Product.findOne({ slug: "gel-celan" }).lean();
-    expect(gel).toMatchObject({ price: 1500, pv: 1.5, images: ["/products/gel-celan.svg"] });
-    expect((await listCategories()).map((c) => c.slug)).toEqual(["complements-alimentaires", "thes-et-cafe", "soins"]);
-
-    await Product.updateOne({ slug: "cafe" }, { $set: { price: 14_000 } });
-    const { seedDhiCatalog } = await import("@/lib/dhiCatalog");
+  it("loads the 30-product price list once, keeps admin edits, and hides demo rows", async () => {
+    const { seedDhiCatalog, DHI_PRODUCTS } = await import("@/lib/dhiCatalog");
     await seedDhiCatalog();
-    expect((await Product.findOne({ slug: "cafe" }).lean())!.price).toBe(14_000);
-    expect(await Product.countDocuments({ demo: { $ne: true } })).toBe(28);
+    expect(DHI_PRODUCTS).toHaveLength(30);
+    expect(await Product.countDocuments({ demo: { $ne: true }, status: "active" })).toBe(30);
+    expect(await Product.findOne({ slug: "cleaner" }).lean()).toMatchObject({
+      price: 2_000,
+      pv: 1.5,
+      category: "soins",
+      images: ["/products/cleaner.jpg"],
+    });
+    expect((await Product.findOne({ slug: "inner-purity" }).lean())!.images).toEqual(["/products/inner-purity.svg"]);
+    expect((await Product.findOne({ slug: "hemato" }).lean())!.characteristics).toContain("Contenance : 30 gélules");
+
+    await Product.updateOne({ slug: "moving-coffee" }, { $set: { price: 14_000 } });
+    await seedDhiCatalog();
+    expect((await Product.findOne({ slug: "moving-coffee" }).lean())!.price).toBe(14_000);
+  });
+
+  it("moves a store on the old list to the new one: prices updated, retired products hidden", async () => {
+    const { seedDhiCatalog } = await import("@/lib/dhiCatalog");
+    const old = new Date(Date.UTC(2026, 0, 1));
+    await Category.updateOne({ slug: "complements-alimentaires" }, { $setOnInsert: { name: "Compléments" } }, { upsert: true });
+    await Product.collection.insertMany([
+      { slug: "colon-cleaner", name: "Colon Cleaner", category: "complements-alimentaires", price: 10_000, pv: 5, stock: 3, images: [], status: "active", demo: false, createdAt: old, updatedAt: old },
+      { slug: "glucosamine", name: "Glucosamine", category: "complements-alimentaires", price: 25_600, pv: 20, stock: 3, images: [], status: "active", demo: false, createdAt: old, updatedAt: old },
+    ]);
+    await makeProduct({ slug: "lit-medical" }); // added by the office: untouched
+    await seedDhiCatalog();
+    expect(await Product.findOne({ slug: "colon-cleaner" }).lean()).toMatchObject({ pv: 10, price: 10_000, stock: 3, status: "active" });
+    expect((await Product.findOne({ slug: "glucosamine" }).lean())!.status).toBe("draft");
+    expect((await Product.findOne({ slug: "lit-medical" }).lean())!.status).toBe("active");
   });
 
   it("credits and propagates half PV from a product purchase", async () => {

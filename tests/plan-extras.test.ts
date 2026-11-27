@@ -239,3 +239,19 @@ describe("Mutual Support Bonus", () => {
     expect(await getWallet(a)).toEqual(await reconcileWallet(a));
   });
 });
+
+describe("registration bonus", () => {
+  it("pays an Infinity sponsor 210 F per person, once the recruit's pack is confirmed", async () => {
+    const inf = await joinActive(undefined, "left", "thumb");
+    const r = await join(inf, "left", "little");
+    expect(await BonusEntry.countDocuments({ type: "REGISTRATION" })).toBe(0); // not on sign-up alone
+    await (await import("@/lib/services/members")).activateMember(r, "office");
+    const bonus = await BonusEntry.findOne({ member: inf, type: "REGISTRATION" }).lean();
+    expect(bonus).toMatchObject({ amount: 210, status: "approved", fromMember: r });
+
+    const premium = await joinActive(inf, "right", "ring");
+    await joinActive(premium, "left", "little");
+    expect(await BonusEntry.countDocuments({ member: premium, type: "REGISTRATION" })).toBe(0); // Infinity only
+    expect(await BonusEntry.countDocuments({ member: inf, type: "REGISTRATION" })).toBe(2);
+  });
+});

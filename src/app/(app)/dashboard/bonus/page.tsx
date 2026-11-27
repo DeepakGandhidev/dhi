@@ -24,7 +24,7 @@ const TABS = [
   { id: "mutual", label: "Bonus d'entraide", types: ["MUTUAL_SUPPORT"] },
   { id: "fast", label: "Fast Cumulation", types: ["FAST_CUMULATION"] },
   { id: "affiliate", label: "Commissions marketplace", types: ["AFFILIATE_COMMISSION"] },
-  { id: "other", label: "Autres bonus", types: ["AWARD", "ADJUSTMENT"] },
+  { id: "other", label: "Autres bonus", types: ["REGISTRATION", "AWARD", "ADJUSTMENT"] },
 ] as const satisfies readonly { id: string; label: string; types: readonly BonusType[] }[];
 
 type Search = Promise<Record<string, string | undefined>>;
@@ -189,8 +189,9 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
           </p>
         ) : (
           <p className={ui.pageSub} style={{ margin: 0 }}>
-            Récompenses d&apos;Awards versées en argent et ajustements effectués par DHI, chacun avec
-            son motif.
+            Bonus de saisie ({formatFcfa(rules.packages.thumb.registrationBonus)} par personne enregistrée, pack{" "}
+            {rules.packages.thumb.name}), récompenses d&apos;Awards versées en argent et ajustements effectués par DHI,
+            chacun avec son motif.
           </p>
         )}
       </section>

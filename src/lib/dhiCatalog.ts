@@ -1,8 +1,8 @@
-import { Category, Product } from "./models";
+import { Category, Counter, Product } from "./models";
 import { PRODUCT_INFO } from "./productInfo";
 
 /**
- * DHI's own product range, from the official "Nos produits" price list.
+ * DHI's own product range, from the official 30-product price list.
  * Loaded into the database on first use (missing products only, matched by
  * slug), so a deployment brings them in without touching the database by
  * hand. Anything edited in /admin afterwards is never overwritten.
@@ -23,72 +23,132 @@ export type DhiProduct = {
   name: string;
   price: number; // FCFA
   pv: number; // steps of 0.5
+  /** Quantity / content, as on the price list. */
+  size: string;
   category: CategorySlug;
   image: ImageKind;
+  /** A real packshot exists at public/products/<slug>.jpg. */
+  photo: boolean;
 };
+
+const slugify = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\+/g, " ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 const P = (
   n: number,
   name: string,
   price: number,
   pv: number,
-  category: CategorySlug = "complements-alimentaires",
-  image: ImageKind = "bottle"
+  size: string,
+  opts: { category?: CategorySlug; image?: ImageKind; slug?: string; photo?: boolean } = {}
 ): DhiProduct => ({
   n,
   name,
   price,
   pv,
-  category,
-  image,
-  slug: name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, ""),
+  size,
+  category: opts.category ?? "complements-alimentaires",
+  image: opts.image ?? (/sachet/.test(size) ? "box" : /ml/.test(size) ? "bottle" : "bottle"),
+  // Products already in the store keep their slug, so orders and reviews stay attached.
+  slug: opts.slug ?? slugify(name),
+  photo: opts.photo ?? false,
 });
 
+const TEA = { category: "thes-et-cafe" as const, image: "box" as const };
+
+/** The official 30-product price list. */
 export const DHI_PRODUCTS: DhiProduct[] = [
-  P(1, "Coenzyme Q10 (CoQ10)", 25_000, 25),
-  P(2, "Equitenseur", 30_000, 25),
-  P(3, "Aldosterone", 30_000, 25),
-  P(4, "Natural Biotic", 15_000, 10),
-  P(5, "Colon Cleaner", 10_000, 5),
-  P(6, "Hemo Digesti", 10_000, 5),
-  P(7, "Glucosamine", 25_600, 20),
-  P(8, "Man Plus Extra", 15_000, 10),
-  P(9, "Men Fertility", 15_000, 10),
-  P(10, "Woman Fertility", 15_000, 10),
-  P(11, "Active Cellular", 35_000, 30),
-  P(12, "Mind Plus", 30_000, 25),
-  P(13, "Calcium Magnésium Zinc", 12_000, 7),
-  P(14, "Liver Protect", 15_000, 10),
-  P(15, "Kidneys Protect", 30_000, 25),
-  P(16, "Pros X", 15_000, 10),
-  P(17, "Sino Rhinite", 16_000, 10),
-  P(18, "Nasalet", 30_000, 25),
-  P(19, "Base Forte", 30_000, 25),
-  P(20, "Anti Age", 25_000, 15),
-  P(21, "Lutein", 25_600, 20),
-  P(22, "Anti Anémie", 5_000, 3),
-  P(23, "Thé cholestérol", 2_500, 2, "thes-et-cafe", "box"),
-  P(24, "Thé ventre réduit", 2_500, 2, "thes-et-cafe", "box"),
-  P(25, "Café", 13_000, 10, "thes-et-cafe", "pouch"),
-  P(26, "Gel Celan", 1_500, 1.5, "soins", "tube"),
-  P(27, "Palucure", 5_000, 3),
-  P(28, "Hemato", 32_000, 25),
+  P(1, "Cleaner", 2_000, 1.5, "100 grammes", { category: "soins", image: "tube", photo: true }),
+  P(2, "Inner Purity", 13_000, 10, "60 gélules"),
+  P(3, "Aqua 14", 13_000, 10, "150 ml"),
+  P(4, "NaturaGuard+", 20_000, 10, "30 gélules"),
+  P(5, "Moving Coffee", 12_000, 10, "15 sachets", { ...TEA, image: "pouch", photo: true }),
+  P(6, "Colon Cleaner", 10_000, 10, "150 grammes", { image: "box" }),
+  P(7, "Active Cellular", 25_000, 15, "15 sachets"),
+  P(8, "Vitality", 35_000, 30, "30 sachets", { photo: true }),
+  P(9, "Vita-Heart", 25_600, 25, "60 gélules"),
+  P(10, "D-Young", 15_000, 12, "60 gélules", { photo: true }),
+  P(11, "MDS Care", 20_000, 15, "60 gélules"),
+  P(12, "Eagle Eyes", 25_000, 15, "60 gélules", { photo: true }),
+  P(13, "Erecmax", 15_000, 12, "60 gélules"),
+  P(14, "Stability", 15_000, 12, "60 gélules"),
+  P(15, "Hemato+", 18_000, 13, "30 gélules", { slug: "hemato", photo: true }),
+  P(16, "Hemodigesti", 12_000, 10, "30 gélules", { slug: "hemo-digesti" }),
+  P(17, "Palu-Cure", 5_000, 3, "10 sachets", { ...TEA, slug: "palucure", photo: true }),
+  P(18, "Anti-Anémie", 5_000, 3, "10 sachets", { image: "box", photo: true }),
+  P(19, "Thé Ventre Réduit", 5_000, 3, "12 sachets", { ...TEA, photo: true }),
+  P(20, "Thé Cholestérol", 5_000, 3, "12 sachets", { ...TEA, photo: true }),
+  P(21, "Active Life", 10_000, 8, "60 gélules", { photo: true }),
+  P(22, "Kidney Protect", 20_000, 10, "400 ml", { slug: "kidneys-protect", photo: true }),
+  P(23, "Mind Plus", 20_000, 10, "20 sachets", { image: "box", photo: true }),
+  P(24, "Nasale+", 30_000, 20, "20 sachets", { image: "box", slug: "nasale", photo: true }),
+  P(25, "Base Forte", 30_000, 20, "20 sachets", { image: "box", photo: true }),
+  P(26, "Cellule Beta+", 30_000, 20, "20 sachets", { image: "box", slug: "cellule-beta", photo: true }),
+  P(27, "Sino Rhinite", 15_000, 10, "100 ml", { photo: true }),
+  P(28, "FertiKing", 15_000, 10, "60 gélules"),
+  P(29, "Fertiqueen", 15_000, 10, "60 gélules"),
+  P(30, "Prosta Easy", 15_000, 12, "60 gélules"),
 ];
 
-export const productImagePath = (slug: string) => `/products/${slug}.svg`;
+/**
+ * Bumped whenever DHI publishes a new price list. Each version is applied to
+ * the database once: names, prices, PV, contents and photos are brought in
+ * line with the list, and DHI products that are no longer on it are hidden
+ * (set to draft, never deleted, so past orders keep their lines). Admin edits
+ * made after a version is applied are kept until the next version.
+ */
+export const DHI_CATALOG_VERSION = 2;
+
+export const productImagePath = (slug: string) => {
+  const p = DHI_PRODUCTS.find((x) => x.slug === slug);
+  return p?.photo ? `/products/${slug}.jpg` : `/products/${slug}.svg`;
+};
 
 const STOCK = 100;
 const PLACEHOLDER = "Produit Divine Health International.";
 
 const characteristics = (p: DhiProduct) => [
   ...(PRODUCT_INFO[p.slug]?.benefits ?? []),
+  `Contenance : ${p.size}`,
   `${String(p.pv).replace(".", ",")} PV par unité`,
 ];
+
+/** Applies the current price list once (see DHI_CATALOG_VERSION). */
+async function applyPriceList() {
+  const applied = await Counter.findById("dhi-catalog-version").lean();
+  if ((applied?.seq ?? 1) >= DHI_CATALOG_VERSION) return false;
+
+  for (const p of DHI_PRODUCTS) {
+    await Product.updateOne(
+      { slug: p.slug },
+      {
+        $set: {
+          name: p.name,
+          category: p.category,
+          price: p.price,
+          pv: p.pv,
+          summary: PRODUCT_INFO[p.slug]?.role ?? PLACEHOLDER,
+          characteristics: characteristics(p),
+          images: [productImagePath(p.slug)],
+          status: "active",
+        },
+      }
+    );
+  }
+  const current = DHI_PRODUCTS.map((p) => p.slug);
+  await Product.updateMany(
+    { slug: { $nin: current }, demo: { $ne: true }, status: "active", createdAt: { $lt: new Date(Date.UTC(2026, 0, 2)) } },
+    { $set: { status: "draft" } }
+  );
+  await Counter.updateOne({ _id: "dhi-catalog-version" }, { $set: { seq: DHI_CATALOG_VERSION } }, { upsert: true });
+  return true;
+}
 
 /** Adds any DHI category or product that is not in the database yet. */
 export async function seedDhiCatalog() {
@@ -124,6 +184,8 @@ export async function seedDhiCatalog() {
       { upsert: true, timestamps: false }
     );
   }
+  await applyPriceList();
+
   // Products loaded before descriptions existed: fill in the untouched placeholder only.
   for (const p of DHI_PRODUCTS) {
     const info = PRODUCT_INFO[p.slug];
