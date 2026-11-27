@@ -71,6 +71,8 @@ export const fr = {
     DIRECT_SPONSORSHIP: "Parrainage direct",
     INDIRECT_SPONSORSHIP: "Parrainage indirect",
     MATCHING: "Bonus de correspondance",
+    GENERATIONAL_PURCHASE: "Bonus générationnel",
+    UPGRADE: "Bonus upgrade",
     BINARY: "Bonus binaire",
     FAST_CUMULATION: "Fast Cumulation",
     AFFILIATE_COMMISSION: "Commission marketplace",
@@ -80,6 +82,7 @@ export const fr = {
   } as Record<string, string>,
   pvTypes: {
     package_purchase: "Achat de pack",
+    package_upgrade: "Changement de pack",
     product_purchase: "Achat de produit",
     adjustment: "Ajustement",
     refund: "Remboursement",

@@ -139,7 +139,9 @@ export type OrderItem = {
 export interface OrderDoc {
   _id: mongoose.Types.ObjectId;
   number: string;
-  kind: "package" | "marketplace";
+  kind: "package" | "marketplace" | "upgrade";
+  /** Upgrade orders: the pack the member is leaving. */
+  fromPackage?: string | null;
   buyer: string | null;
   guest?: { name: string; phone: string; email?: string } | null;
   shipping?: { address: string; city: string; notes?: string } | null;
@@ -178,7 +180,8 @@ const OrderItemSchema = new Schema<OrderItem>(
 const OrderSchema = new Schema<OrderDoc>(
   {
     number: { type: String, required: true, unique: true },
-    kind: { type: String, enum: ["package", "marketplace"], required: true },
+    kind: { type: String, enum: ["package", "marketplace", "upgrade"], required: true },
+    fromPackage: { type: String, default: null },
     buyer: { type: String, default: null },
     guest: {
       type: new Schema({ name: String, phone: String, email: String }, { _id: false }),
@@ -227,8 +230,88 @@ OrderSchema.index(
   { unique: true, partialFilterExpression: { kind: "package" } }
 );
 
+// At most one upgrade waiting for payment per member.
+OrderSchema.index(
+  { buyer: 1, kind: 1, status: 1 },
+  { unique: true, partialFilterExpression: { kind: "upgrade", status: "pending" } }
+);
+
 export const Order =
   (models.Order as mongoose.Model<OrderDoc>) || model<OrderDoc>("Order", OrderSchema);
+
+/* ---- Auto Ship -------------------------------------------------------- */
+
+/**
+ * A member's saved monthly basket (between the Auto Ship minimum and maximum
+ * PV) and where it is delivered. Ordering it is one click; the order then
+ * goes through payment confirmation like any other.
+ */
+export interface AutoShipDoc {
+  member: string;
+  items: { product: mongoose.Types.ObjectId; qty: number }[];
+  shipping: { address: string; city: string; notes?: string } | null;
+  paymentMethod: "mobile_money" | "cash_on_delivery" | "bank_transfer";
+  updatedAt: Date;
+}
+
+const AutoShipSchema = new Schema<AutoShipDoc>(
+  {
+    member: { type: String, required: true, unique: true },
+    items: {
+      type: [
+        new Schema(
+          {
+            product: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+            qty: { type: Number, required: true, min: 1, max: 99 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+    shipping: {
+      type: new Schema({ address: String, city: String, notes: String }, { _id: false }),
+      default: null,
+    },
+    paymentMethod: {
+      type: String,
+      enum: ["mobile_money", "cash_on_delivery", "bank_transfer"],
+      default: "mobile_money",
+    },
+  },
+  { timestamps: { createdAt: false, updatedAt: true } }
+);
+
+export const AutoShip =
+  (models.AutoShip as mongoose.Model<AutoShipDoc>) || model<AutoShipDoc>("AutoShip", AutoShipSchema);
+
+/**
+ * One row per member per month in which their maintenance was reached.
+ * Opens their Fast Shop window and releases that month's purchase bonuses.
+ */
+export interface MaintenanceDoc {
+  member: string;
+  month: string; // "2026-11", UTC
+  pv: number;
+  qualifiedAt: Date;
+  fastShopUntil: Date;
+}
+
+const MaintenanceSchema = new Schema<MaintenanceDoc>(
+  {
+    member: { type: String, required: true },
+    month: { type: String, required: true },
+    pv: { type: Number, required: true },
+    qualifiedAt: { type: Date, required: true },
+    fastShopUntil: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+MaintenanceSchema.index({ member: 1, month: 1 }, { unique: true });
+
+export const Maintenance =
+  (models.Maintenance as mongoose.Model<MaintenanceDoc>) ||
+  model<MaintenanceDoc>("Maintenance", MaintenanceSchema);
 
 /* ---- Affiliate clicks --------------------------------------------------- */
 

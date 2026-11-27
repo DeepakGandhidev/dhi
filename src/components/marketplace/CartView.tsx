@@ -16,6 +16,7 @@ export type Cart = {
   subtotal: number;
   discount: number;
   discountBps: number;
+  fastShopBps?: number;
   total: number;
   count: number;
 };
@@ -106,7 +107,7 @@ export function CartView() {
       <aside className={`${ui.card} ${s.summary}`}>
         <div className={s.priceLine}><span>{t.marketplace.subtotal} ({cart.count})</span><span className="num">{formatFcfa(cart.subtotal)}</span></div>
         {cart.discount > 0 ? (
-          <div className={s.priceLine}><span>{t.marketplace.discount} ({formatBps(cart.discountBps)})</span><span className={`num ${ui.pos}`}>−{formatFcfa(cart.discount)}</span></div>
+          <div className={s.priceLine}><span>{t.marketplace.discount} ({formatBps(cart.discountBps)}{cart.fastShopBps ? ` dont Fast Shop ${formatBps(cart.fastShopBps)}` : ""})</span><span className={`num ${ui.pos}`}>−{formatFcfa(cart.discount)}</span></div>
         ) : null}
         <div className={s.summaryTotal}><span>{t.marketplace.total}</span><span className="num">{formatFcfa(cart.total)}</span></div>
         <Link

@@ -19,6 +19,8 @@ const TABS = [
   { id: "direct", label: "Parrainage", types: ["DIRECT_SPONSORSHIP", "INDIRECT_SPONSORSHIP"] },
   { id: "binary", label: "Bonus binaire", types: ["BINARY"] },
   { id: "matching", label: "Bonus de correspondance", types: ["MATCHING"] },
+  { id: "purchase", label: "Bonus générationnel", types: ["GENERATIONAL_PURCHASE"] },
+  { id: "upgrade", label: "Bonus upgrade", types: ["UPGRADE"] },
   { id: "fast", label: "Fast Cumulation", types: ["FAST_CUMULATION"] },
   { id: "affiliate", label: "Commissions marketplace", types: ["AFFILIATE_COMMISSION"] },
   { id: "other", label: "Autres bonus", types: ["AWARD", "ADJUSTMENT"] },
@@ -90,6 +92,26 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
                 <strong>{pkg.generationBps.map((bps, i) => `G${i + 2} ${formatBps(bps)}`).join(" · ")}</strong>.
               </>
             ) : null}
+          </p>
+        ) : tab.id === "purchase" ? (
+          <p className={ui.pageSub} style={{ margin: 0 }}>
+            Une commission sur les achats de produits de votre lignée de parrainage, uniquement si votre{" "}
+            <Link href="/dashboard/autoship" className={ui.sectionLink}>Auto Ship</Link> est actif ce mois-ci (
+            {rules.autoship.minPv} PV d&apos;achats personnels minimum). Votre pack {pkg.name} :{" "}
+            <strong>{pkg.purchaseGenerationBps.map((bps, i) => `G${i + 1} ${formatBps(bps)}`).join(" · ")}</strong>.
+            Calcul : PV de l&apos;achat × {rules.pvValue} × votre taux. Sans Auto Ship, le bonus reste en attente
+            jusqu&apos;à la fin du mois, puis il est annulé.
+          </p>
+        ) : tab.id === "upgrade" ? (
+          <p className={ui.pageSub} style={{ margin: 0 }}>
+            Quand un membre que vous avez parrainé passe à un pack supérieur, vous recevez un bonus sur la différence
+            de PV, au taux du pack atteint :{" "}
+            {(["little", "index", "ring", "middle", "thumb"] as const)
+              .map((id) => `${rules.packages[id].name} ${formatBps(rules.packages[id].upgradeBps)}`)
+              .join(" · ")}
+            . Exemple : {rules.packages.index.name} → {rules.packages.ring.name}, {rules.packages.ring.pv - rules.packages.index.pv} PV
+            de différence × {rules.pvValue} × {formatBps(rules.packages.ring.upgradeBps)} ={" "}
+            {formatFcfa(applyBps((rules.packages.ring.pv - rules.packages.index.pv) * rules.pvValue, rules.packages.ring.upgradeBps))}.
           </p>
         ) : tab.id === "matching" ? (
           <p className={ui.pageSub} style={{ margin: 0 }}>
@@ -201,6 +223,7 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
                       ) : null}
                       {b.status === "pending" && d.pendingReason === "sponsor_inactive" ? <span>Crédité à l&apos;activation de votre pack</span> : null}
                       {b.status === "pending" && d.pendingReason === "order_undelivered" ? <span>Crédité à la livraison</span> : null}
+                      {b.status === "pending" && d.pendingReason === "autoship_inactive" ? <span>Crédité si votre Auto Ship est validé ce mois-ci</span> : null}
                     </div>
                   </div>
                   <div className={`${ui.rowAmount} ${b.status === "reversed" ? ui.neg : ui.pos}`}>

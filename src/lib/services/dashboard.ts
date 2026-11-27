@@ -3,6 +3,7 @@ import { BonusEntry, Member, Order, Payout, PvEntry, type BonusType, type Member
 import { calculateMemberAwards, gradeOf } from "./awards";
 import { getBinaryState, groupPv, pairsPaidToday, personalPv, releaseHeldPairs } from "./binary";
 import { fastCumulationProgress } from "./fastCumulation";
+import { expireHeldPurchaseBonuses } from "./maintenance";
 import { getGenerationStats, networkSummary } from "./network";
 import { unreadCount } from "./notifications";
 import { getRules } from "./rules";
@@ -18,6 +19,7 @@ export async function getDashboard(memberCode: string) {
   if (!member) return null;
   const rules = await getRules();
   // Pairs held by yesterday's cap are paid as soon as the member looks.
+  await expireHeldPurchaseBonuses(new Date(), memberCode).catch((err) => console.error("[dashboard] expiry", err));
   if (member.status === "active") {
     await releaseHeldPairs(memberCode).catch((err) => console.error("[dashboard] held pairs", err));
   }

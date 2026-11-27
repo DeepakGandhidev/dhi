@@ -57,7 +57,7 @@ export default async function CheckoutPage() {
             </div>
           ))}
           {priced.discount > 0 ? (
-            <div className={s.priceLine}><span>{t.marketplace.discount} ({formatBps(priced.discountBps)})</span><span className={`num ${ui.pos}`}>−{formatFcfa(priced.discount)}</span></div>
+            <div className={s.priceLine}><span>{t.marketplace.discount} ({formatBps(priced.discountBps)}{priced.fastShopBps ? ` dont Fast Shop ${formatBps(priced.fastShopBps)}` : ""})</span><span className={`num ${ui.pos}`}>−{formatFcfa(priced.discount)}</span></div>
           ) : null}
           <div className={s.summaryTotal}><span>{t.marketplace.total}</span><span className="num">{formatFcfa(priced.total)}</span></div>
           {priced.pvTotal > 0 ? <p className={ui.rowMeta} style={{ margin: 0 }}>{formatPv(priced.pvTotal)} crédités à la confirmation du paiement.</p> : null}

@@ -11,6 +11,9 @@ import { formatBps, formatDate, formatNumber, formatPv } from "@/lib/format";
 import { AWARD_BY_ID, type PackageId } from "@/lib/plan";
 import { Avatar } from "@/components/portal/AppShell";
 import { ProfileForm } from "@/components/portal/ProfileForm";
+import { UpgradeCard } from "@/components/portal/UpgradeCard";
+import { Order } from "@/lib/models";
+import { upgradeOptions } from "@/lib/services/upgrade";
 import { PackageBadge, PageHead, StatusPill, ui } from "@/components/portal/ui";
 
 export const metadata: Metadata = { title: "Profil" };
@@ -29,6 +32,7 @@ export default async function ProfilePage() {
     getRules(),
   ]);
   const grade = awards ? gradeOf(awards.awards) : null;
+  const pendingUpgrade = await Order.findOne({ buyer: me.memberCode, kind: "upgrade", status: "pending" }).lean();
   const pkg = rules.packages[me.packageId as PackageId];
 
   return (
@@ -93,6 +97,29 @@ export default async function ProfilePage() {
           </dl>
         </section>
       </div>
+
+      {me.status === "active" ? (
+        <section className={ui.card}>
+          <h2 className={ui.sectionTitle}>Passer à un pack supérieur</h2>
+          <p className={ui.pageSub} style={{ marginTop: 0 }}>
+            Vous ne payez que la différence. La différence de PV est créditée sur votre réseau, et votre parrain reçoit
+            son bonus upgrade.
+          </p>
+          <UpgradeCard
+            options={upgradeOptions(rules, me.packageId as PackageId).map((q) => ({
+              to: q.to,
+              name: rules.packages[q.to].name,
+              pv: q.pv,
+              price: q.price,
+            }))}
+            pending={
+              pendingUpgrade
+                ? { number: pendingUpgrade.number, total: pendingUpgrade.total, to: rules.packages[pendingUpgrade.packageId as PackageId]?.name ?? "" }
+                : null
+            }
+          />
+        </section>
+      ) : null}
 
       <ProfileForm
         initial={{

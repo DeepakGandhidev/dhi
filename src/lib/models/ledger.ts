@@ -18,6 +18,7 @@ const StatusChange = new Schema(
 
 export const PV_TYPES = [
   "package_purchase",
+  "package_upgrade",
   "product_purchase",
   "adjustment",
   "refund",
@@ -131,6 +132,8 @@ export const BONUS_TYPES = [
   "DIRECT_SPONSORSHIP",
   "INDIRECT_SPONSORSHIP",
   "MATCHING",
+  "GENERATIONAL_PURCHASE",
+  "UPGRADE",
   "BINARY",
   "FAST_CUMULATION",
   "AFFILIATE_COMMISSION",

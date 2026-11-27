@@ -35,6 +35,14 @@ export type Package = {
   /** Matching bonus: share of the binary bonus earned by your G1, G2, G3. */
   matching: number[];
   discount: number; // discount on personal purchases
+  /**
+   * Generational purchase bonus: share of the PV value of product purchases
+   * made by your sponsorship line, G1 first. Paid only in a month where your
+   * own Auto Ship maintenance is met.
+   */
+  purchaseGenerations: number[];
+  /** Upgrade bonus: paid to the sponsor on the PV difference when someone moves up to this pack. */
+  upgrade: number;
   blurb: string;
   height: number; // relative finger height in the hero, 0-1
 };
@@ -58,6 +66,8 @@ export const PACKAGES: Package[] = [
     maxPairsPerDay: 4,
     matching: [],
     discount: 0.1,
+    purchaseGenerations: [0.02],
+    upgrade: 0.1,
     blurb: "One product, one position. The smallest way to hold a place in the network.",
     height: 0.58,
   },
@@ -74,6 +84,8 @@ export const PACKAGES: Package[] = [
     maxPairsPerDay: 12,
     matching: [],
     discount: 0.15,
+    purchaseGenerations: [0.025, 0.01, 0.005],
+    upgrade: 0.15,
     blurb: "Three products. Enough stock to sell while you sponsor your first two people.",
     height: 0.84,
   },
@@ -90,6 +102,8 @@ export const PACKAGES: Package[] = [
     maxPairsPerDay: 36,
     matching: [0.02],
     discount: 0.2,
+    purchaseGenerations: [0.03, 0.015, 0.01, 0.005, 0.005],
+    upgrade: 0.2,
     blurb: "Five products, five generations of sponsorship, and the first package with a matching bonus.",
     height: 0.92,
   },
@@ -106,6 +120,8 @@ export const PACKAGES: Package[] = [
     maxPairsPerDay: 108,
     matching: [0.02, 0.01],
     discount: 0.225,
+    purchaseGenerations: [0.035, 0.02, 0.015, 0.01, 0.005, 0.005, 0.005],
+    upgrade: 0.225,
     blurb: "Sixteen products. Stock for a shop counter, and sponsorship paid through seven generations.",
     height: 1,
   },
@@ -122,10 +138,35 @@ export const PACKAGES: Package[] = [
     maxPairsPerDay: 200,
     matching: [0.02, 0.02, 0.01],
     discount: 0.25,
+    purchaseGenerations: [0.04, 0.025, 0.02, 0.015, 0.01, 0.0075, 0.005, 0.005, 0.005, 0.005],
+    upgrade: 0.25,
     blurb: "Sixty-four products and every rate at its ceiling: ten generations of sponsorship, three of matching.",
     height: 0.66,
   },
 ];
+
+/** Deepest generation the purchase bonus reaches. */
+export const PURCHASE_GENERATIONS = 10;
+
+/**
+ * Auto Ship: the monthly maintenance. A member whose own product purchases
+ * reach `minPv` in a calendar month is "maintained" that month, which unlocks
+ * the generational purchase bonus and a Fast Shop window. An Auto Ship basket
+ * is limited to `maxPv`.
+ */
+export const AUTOSHIP = { minPv: 50, maxPv: 100 };
+
+/**
+ * Fast Shop: for `hours` after the month's maintenance is reached, a member's
+ * product discount goes up by `extra` on top of their package discount.
+ * DHI has not published the extra; 5 points is a placeholder the office can
+ * change in the admin console.
+ */
+export const FAST_SHOP = { hours: 24, extra: 0.05 };
+
+/** Everything a package pays on the purchase bonus (Infinity: 13.75%). */
+export const purchaseTotal = (p: Package) =>
+  Math.round(p.purchaseGenerations.reduce((n, r) => n + r, 0) * 10_000) / 10_000;
 
 /** Everything a package pays across its sponsorship generations (Starter: 20%). */
 export const sponsorshipTotal = (p: Package) =>
@@ -321,6 +362,12 @@ export function sponsorshipEarnings(earner: Package, recruit: Package, generatio
   const base = pvToFcfa(recruit.pv);
   const rate = earner.sponsorship[generation - 1] ?? 0;
   return { base, rate, total: base * rate };
+}
+
+/** Upgrade bonus: the new pack's rate on the PV difference, paid to the sponsor. */
+export function upgradeEarnings(from: Package, to: Package) {
+  const pv = Math.max(0, to.pv - from.pv);
+  return { pv, base: pvToFcfa(pv), rate: to.upgrade, total: pvToFcfa(pv) * to.upgrade };
 }
 
 /** Matching bonus: your rate on a binary bonus earned in your G1-G3. */

@@ -1,4 +1,4 @@
-import { PACKAGES, SPONSORSHIP_GENERATIONS, formatPct, sponsorshipTotal } from "@/lib/plan";
+import { PACKAGES, PURCHASE_GENERATIONS, SPONSORSHIP_GENERATIONS, formatPct, purchaseTotal, sponsorshipTotal } from "@/lib/plan";
 import styles from "./RateTable.module.css";
 
 /**
@@ -99,6 +99,57 @@ export function BinaryMatchingTable() {
               ))}
             </tr>
           ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Generational purchase bonus by generation and package (needs an active Auto Ship). */
+export function PurchaseGenerationTable() {
+  const generations = Array.from({ length: PURCHASE_GENERATIONS }, (_, i) => i + 1);
+  return (
+    <div className={styles.scroller}>
+      <table className={styles.table}>
+        <caption className={styles.caption}>
+          Generational purchase bonus: a share of the PV value of your line&apos;s product purchases.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" className={styles.corner}>
+              <span>Generation</span>
+            </th>
+            {PACKAGES.map((p) => (
+              <th key={p.id} scope="col" className={styles.pkgHead}>
+                <span className={styles.pkgName}>{p.name}</span>
+                <span className={styles.pkgFinger}>{formatPct(purchaseTotal(p))} in all</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {generations.map((g) => (
+            <tr key={g}>
+              <th scope="row" className={styles.rowHead}>
+                <span className={styles.rowLabel}>G{g}</span>
+              </th>
+              {PACKAGES.map((p) => (
+                <td key={p.id} className={`${styles.cell} num`}>
+                  {p.purchaseGenerations[g - 1] ? formatPct(p.purchaseGenerations[g - 1]) : "—"}
+                </td>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <th scope="row" className={styles.rowHead}>
+              <span className={styles.rowLabel}>Total</span>
+            </th>
+            {PACKAGES.map((p) => (
+              <td key={p.id} className={`${styles.cell} num`}>
+                <strong>{formatPct(purchaseTotal(p))}</strong>
+              </td>
+            ))}
+          </tr>
         </tbody>
       </table>
     </div>

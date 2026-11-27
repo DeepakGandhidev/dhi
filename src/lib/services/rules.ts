@@ -5,8 +5,11 @@ import {
   BINARY_DEPTH,
   FAST_CUMULATION,
   GENERATION_LIMIT,
+  AUTOSHIP,
+  FAST_SHOP,
   MATCHING_GENERATIONS,
   PACKAGES,
+  PURCHASE_GENERATIONS,
   SPONSORSHIP_GENERATIONS,
   PAIR_PV,
   PV_VALUE,
@@ -37,6 +40,10 @@ export type PackageRules = {
   /** Matching bonus rates on the binary bonus of G1, G2, G3. */
   matchingBps: number[];
   discountBps: number;
+  /** Generational purchase bonus rates, G1 first. Needs the earner's Auto Ship. */
+  purchaseGenerationBps: number[];
+  /** Upgrade bonus rate when someone moves up TO this pack, on the PV difference. */
+  upgradeBps: number;
 };
 
 export type AwardThresholds = {
@@ -69,6 +76,10 @@ export type Rules = {
   awards: AwardThresholds[];
   /** Smallest withdrawal a member can request. */
   minPayout: number;
+  /** Monthly maintenance: own product PV needed in a month, and the Auto Ship basket ceiling. */
+  autoship: { minPv: number; maxPv: number };
+  /** Extra discount for `hours` after the month's maintenance is reached. */
+  fastShop: { hours: number; extraBps: number };
 };
 
 export function defaultRules(): Rules {
@@ -92,6 +103,8 @@ export function defaultRules(): Rules {
           maxPairsPerDay: p.maxPairsPerDay,
           matchingBps: p.matching.map(toBps),
           discountBps: toBps(p.discount),
+          purchaseGenerationBps: p.purchaseGenerations.map(toBps),
+          upgradeBps: toBps(p.upgrade),
         },
       ])
     ) as Record<PackageId, PackageRules>,
@@ -110,6 +123,8 @@ export function defaultRules(): Rules {
       reward: a.reward,
     })),
     minPayout: 5_000,
+    autoship: { ...AUTOSHIP },
+    fastShop: { hours: FAST_SHOP.hours, extraBps: toBps(FAST_SHOP.extra) },
   };
 }
 
@@ -147,6 +162,15 @@ export function mergeRules(base: Rules, overrides: Record<string, unknown>): Rul
   if (o.clickDedupeHours !== undefined)
     out.clickDedupeHours = wholePositive(o.clickDedupeHours, "Click window");
   if (o.minPayout !== undefined) out.minPayout = wholePositive(o.minPayout, "Minimum payout");
+  if (o.autoship) {
+    if (o.autoship.minPv !== undefined) out.autoship.minPv = wholePositive(o.autoship.minPv, "Auto Ship minimum");
+    if (o.autoship.maxPv !== undefined) out.autoship.maxPv = wholePositive(o.autoship.maxPv, "Auto Ship maximum");
+    if (out.autoship.maxPv < out.autoship.minPv) throw new BusinessError("Auto Ship maximum must be at least the minimum.");
+  }
+  if (o.fastShop) {
+    if (o.fastShop.hours !== undefined) out.fastShop.hours = wholePositive(o.fastShop.hours, "Fast Shop hours");
+    if (o.fastShop.extraBps !== undefined) out.fastShop.extraBps = assertBps(o.fastShop.extraBps);
+  }
   if (o.fastCumulation) {
     if (o.fastCumulation.people !== undefined)
       out.fastCumulation.people = wholePositive(o.fastCumulation.people, "Fast Cumulation people");
@@ -168,6 +192,9 @@ export function mergeRules(base: Rules, overrides: Record<string, unknown>): Rul
       if (p.maxPairsPerDay !== undefined)
         target.maxPairsPerDay = wholePositive(p.maxPairsPerDay, `${id} pairs per day`);
       if (p.discountBps !== undefined) target.discountBps = assertBps(p.discountBps);
+      if (p.upgradeBps !== undefined) target.upgradeBps = assertBps(p.upgradeBps);
+      if (p.purchaseGenerationBps !== undefined)
+        target.purchaseGenerationBps = bpsList(p.purchaseGenerationBps, PURCHASE_GENERATIONS, `${id} purchase generations`);
     }
   }
   if (Array.isArray(o.awards)) {

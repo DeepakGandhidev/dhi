@@ -27,6 +27,7 @@ async function priced() {
     subtotal: p.subtotal,
     discount: p.discount,
     discountBps: p.discountBps,
+    fastShopBps: p.fastShopBps,
     total: p.total,
     count: p.lines.reduce((n, l) => n + l.qty, 0),
   };

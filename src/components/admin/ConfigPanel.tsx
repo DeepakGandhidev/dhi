@@ -15,6 +15,7 @@ const PKG_FIELDS = [
   ["directBps", "Direct (pb)"],
   ["binaryBps", "Binaire (pb)"],
   ["maxPairsPerDay", "Paires/jour max"],
+  ["upgradeBps", "Upgrade (pb)"],
   ["discountBps", "Remise (pb)"],
 ] as const;
 
@@ -50,6 +51,12 @@ export function ConfigPanel() {
     const o: Record<string, unknown> = {};
     for (const k of ["pvValue", "pairPv", "generationLimit", "affiliateBps", "affiliateWindowDays", "clickDedupeHours", "minPayout"] as const) {
       if (r![k] !== d[k]) o[k] = r![k];
+    }
+    if (r!.autoship.minPv !== d.autoship.minPv || r!.autoship.maxPv !== d.autoship.maxPv) {
+      o.autoship = { minPv: r!.autoship.minPv, maxPv: r!.autoship.maxPv };
+    }
+    if (r!.fastShop.hours !== d.fastShop.hours || r!.fastShop.extraBps !== d.fastShop.extraBps) {
+      o.fastShop = { hours: r!.fastShop.hours, extraBps: r!.fastShop.extraBps };
     }
     if (r!.fastCumulation.people !== d.fastCumulation.people || r!.fastCumulation.amount !== d.fastCumulation.amount) {
       o.fastCumulation = { people: r!.fastCumulation.people, amount: r!.fastCumulation.amount };
@@ -114,6 +121,22 @@ export function ConfigPanel() {
               {input(r[k] as number, (n) => set({ [k]: n } as Partial<Rules>), r[k] !== d[k])}
             </label>
           ))}
+          <label className={ui.field}>
+            <span>Auto Ship : PV minimum par mois</span>
+            {input(r.autoship.minPv, (n) => set({ autoship: { ...r.autoship, minPv: n } }), r.autoship.minPv !== d.autoship.minPv)}
+          </label>
+          <label className={ui.field}>
+            <span>Auto Ship : PV maximum du panier</span>
+            {input(r.autoship.maxPv, (n) => set({ autoship: { ...r.autoship, maxPv: n } }), r.autoship.maxPv !== d.autoship.maxPv)}
+          </label>
+          <label className={ui.field}>
+            <span>Fast Shop : remise en plus (pb)</span>
+            {input(r.fastShop.extraBps, (n) => set({ fastShop: { ...r.fastShop, extraBps: n } }), r.fastShop.extraBps !== d.fastShop.extraBps)}
+          </label>
+          <label className={ui.field}>
+            <span>Fast Shop : durée (heures)</span>
+            {input(r.fastShop.hours, (n) => set({ fastShop: { ...r.fastShop, hours: n } }), r.fastShop.hours !== d.fastShop.hours)}
+          </label>
           <label className={ui.field}>
             <span>Fast Cumulation : personnes actives</span>
             {input(r.fastCumulation.people, (n) => set({ fastCumulation: { ...r.fastCumulation, people: n } }), r.fastCumulation.people !== d.fastCumulation.people)}

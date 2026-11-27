@@ -18,6 +18,9 @@ import { getRules, type Rules } from "./rules";
 import { BusinessError, withTx } from "./tx";
 import { approveBonus, recordBonus, reverseBonus } from "./wallet";
 import { settleUpline } from "./settle";
+import { checkMaintenance, fastShopWindow } from "./maintenance";
+import { applyUpgrade } from "./upgrade";
+import { payPurchaseBonuses, reversePurchaseBonuses } from "./purchaseBonus";
 import { nextOrderNumber } from "./counters";
 
 /* ---- Pricing ------------------------------------------------------------ */
@@ -28,6 +31,15 @@ export type Buyer = Pick<MemberDoc, "memberCode" | "packageId" | "status"> | nul
 export function memberDiscountBps(buyer: Buyer, rules: Rules) {
   if (!buyer || buyer.status !== "active") return 0;
   return rules.packages[buyer.packageId as PackageId].discountBps;
+}
+
+/**
+ * Fast Shop: inside the window opened by the month's maintenance, an active
+ * member's discount is their package rate plus the Fast Shop extra.
+ */
+export async function fastShopExtraBps(buyer: Buyer, rules: Rules, session?: ClientSession, now = new Date()) {
+  if (!buyer || buyer.status !== "active" || rules.fastShop.extraBps <= 0) return 0;
+  return (await fastShopWindow(buyer.memberCode, now, session)) ? rules.fastShop.extraBps : 0;
 }
 
 /** Pure: one line's figures from server-side price and rate. */
@@ -55,7 +67,8 @@ export async function priceItems(
     .session(session ?? null)
     .lean();
   const byId = new Map(products.map((p) => [String(p._id), p]));
-  const bps = memberDiscountBps(buyer, rules);
+  const fastShopBps = await fastShopExtraBps(buyer, rules, session);
+  const bps = Math.min(10_000, memberDiscountBps(buyer, rules) + fastShopBps);
 
   const lines: (OrderItem & { stock: number; image: string | null; category: string })[] = [];
   const problems: string[] = [];
@@ -94,6 +107,7 @@ export async function priceItems(
     total: subtotal - discount,
     pvTotal: lines.reduce((n, l) => n + l.pv, 0),
     discountBps: bps,
+    fastShopBps,
   };
 }
 
@@ -112,14 +126,17 @@ export type CheckoutInput = {
   paymentMethod: OrderDoc["paymentMethod"];
   /** Already verified from the signed cookie. */
   affiliate?: { member: string; click: string | null } | null;
+  /** Order these items instead of the cart, and leave the cart alone (Auto Ship). */
+  items?: { product: mongoose.Types.ObjectId; qty: number }[];
 };
 
 export async function placeOrder(input: CheckoutInput) {
   return withTx(async (session) => {
-    const cart = await Cart.findOne({ owner: input.cartOwner }).session(session);
-    if (!cart || cart.items.length === 0) throw new BusinessError("Votre panier est vide.");
+    const cart = input.items ? null : await Cart.findOne({ owner: input.cartOwner }).session(session);
+    const source = input.items ?? cart?.items ?? [];
+    if (source.length === 0) throw new BusinessError("Votre panier est vide.");
 
-    const priced = await priceItems(cart.items, input.buyer, session);
+    const priced = await priceItems(source, input.buyer, session);
     if (priced.problems.length) throw new BusinessError(priced.problems.join(" "), 409);
 
     // Reserve stock; the condition makes overselling impossible.
@@ -163,8 +180,10 @@ export async function placeOrder(input: CheckoutInput) {
       { session }
     );
 
-    cart.items = [];
-    await cart.save({ session });
+    if (cart) {
+      cart.items = [];
+      await cart.save({ session });
+    }
 
     if (input.buyer) {
       await notify(
@@ -192,7 +211,19 @@ const FLOW: Record<OrderStatus, OrderStatus[]> = {
   refunded: [],
 };
 
-export const allowedNext = (s: OrderStatus) => FLOW[s];
+/** An upgrade is paid or abandoned; once applied, the office corrects it by hand. */
+const UPGRADE_FLOW: Record<OrderStatus, OrderStatus[]> = {
+  pending: ["confirmed", "cancelled"],
+  confirmed: [],
+  processing: [],
+  shipped: [],
+  delivered: [],
+  cancelled: [],
+  refunded: [],
+};
+
+export const allowedNext = (s: OrderStatus, kind: OrderDoc["kind"] = "marketplace") =>
+  (kind === "upgrade" ? UPGRADE_FLOW : FLOW)[s];
 
 const LABEL: Record<OrderStatus, string> = {
   pending: "en attente",
@@ -218,8 +249,10 @@ export async function setOrderStatus(
 ) {
   return withTx(async (session) => {
     const order = await Order.findById(orderId).session(session);
-    if (!order || order.kind !== "marketplace") throw new BusinessError("Commande introuvable.", 404);
-    if (!FLOW[order.status].includes(to)) {
+    if (!order || (order.kind !== "marketplace" && order.kind !== "upgrade")) {
+      throw new BusinessError("Commande introuvable.", 404);
+    }
+    if (!allowedNext(order.status, order.kind).includes(to)) {
       throw new BusinessError(`Impossible de passer de « ${LABEL[order.status]} » à « ${LABEL[to]} ».`);
     }
     const from = order.status;
@@ -238,6 +271,10 @@ export async function setOrderStatus(
     );
     if (!updated) throw new BusinessError("Cette commande a été modifiée entre-temps.", 409);
 
+    if (updated.kind === "upgrade") {
+      if (to === "confirmed") await applyUpgrade(updated, by, session);
+      return updated.toObject() as OrderDoc;
+    }
     if (to === "confirmed") await onPaid(updated, by, session);
     if (to === "delivered") await onDelivered(updated, by, session);
     if (to === "cancelled" || to === "refunded") await onReversed(updated, wasPaid, by, session);
@@ -273,6 +310,10 @@ async function onPaid(order: OrderDoc, by: string, session: ClientSession) {
       session
     );
     if (buyer) await settleUpline(buyer, session);
+    // The buyer's own maintenance first: it does not change what their
+    // upline is paid on this order, only what the buyer earns from now on.
+    await checkMaintenance(order.buyer, session);
+    await payPurchaseBonuses(order, session);
   }
 
   if (order.affiliate?.member) {
@@ -355,6 +396,8 @@ async function onReversed(order: OrderDoc, wasPaid: boolean, by: string, session
       session
     );
   }
+
+  await reversePurchaseBonuses(order, by, session, `Commande ${order.number} ${LABEL[order.status]}`);
 
   const commission = await BonusEntry.findOne({
     key: `affiliate:${order._id}`,

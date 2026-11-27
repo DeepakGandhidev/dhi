@@ -3,13 +3,16 @@ import Link from "next/link";
 import { BinaryCalculator } from "@/components/BinaryCalculator";
 import { Generations } from "@/components/Generations";
 import { Reveal } from "@/components/Reveal";
-import { BinaryMatchingTable, SponsorshipTable } from "@/components/SponsorshipTable";
+import { BinaryMatchingTable, PurchaseGenerationTable, SponsorshipTable } from "@/components/SponsorshipTable";
 import {
+  AUTOSHIP,
   AWARD_BY_ID,
+  FAST_SHOP,
   PACKAGES,
   PACKAGE_BY_ID,
   STAR_LEG_PV,
   matchingEarnings,
+  upgradeEarnings,
   sponsorshipEarnings,
   PAIR_PV,
   PAIR_BALANCED_PV,
@@ -33,6 +36,10 @@ const SECTIONS = [
   { id: "binary", label: "Binary bonus" },
   { id: "matching", label: "Matching bonus" },
   { id: "generations", label: "Generations" },
+  { id: "purchase", label: "Generational purchase" },
+  { id: "autoship", label: "Auto Ship" },
+  { id: "upgrade", label: "Upgrade bonus" },
+  { id: "fastshop", label: "Fast Shop" },
   { id: "star", label: "Star bonus" },
   { id: "fast", label: "Fast Cumulative" },
   { id: "discount", label: "Your discount" },
@@ -240,6 +247,89 @@ export default function PlanPage() {
             </p>
           </div>
           <Generations />
+        </div>
+      </section>
+
+      {/* Generational purchase bonus */}
+      <section className="section section--tight" id="purchase">
+        <div className="shell">
+          <div className={styles.head}>
+            <h2 className={styles.h2}>The generational purchase bonus</h2>
+            <p className="lede">
+              A commission on the product purchases made by your sponsorship line — only in a month where your own
+              Auto Ship is active. Each purchase pays on its PV value: PV × {PV_VALUE} FCFA × your rate for that
+              generation.
+            </p>
+          </div>
+          <PurchaseGenerationTable />
+          <p style={{ marginTop: 18, fontSize: "var(--t-s)", color: "var(--text-muted)", maxWidth: "62ch" }}>
+            Worked through: someone you introduced (your G1) buys{" "}
+            <span className="num">60 PV</span> of products. On {PACKAGE_BY_ID.thumb.name} you earn{" "}
+            {formatPct(PACKAGE_BY_ID.thumb.purchaseGenerations[0])} of{" "}
+            <span className="num">{formatFcfa(pvToFcfa(60))}</span> ={" "}
+            <span className="num">{formatFcfa(pvToFcfa(60) * PACKAGE_BY_ID.thumb.purchaseGenerations[0])}</span>.
+          </p>
+        </div>
+      </section>
+
+      {/* Auto Ship */}
+      <section className="section section--tight" id="autoship" style={{ background: "var(--paper-deep)" }}>
+        <div className="shell">
+          <div className={styles.head}>
+            <h2 className={styles.h2}>Auto Ship — the monthly maintenance</h2>
+            <p className="lede">
+              To receive the generational purchase bonus, your Auto Ship must be active every month: between{" "}
+              <span className="num">{AUTOSHIP.minPv}</span> and <span className="num">{AUTOSHIP.maxPv} PV</span> of
+              your own purchases. Set your Auto Ship basket once in your member area and order it each month in one
+              click. Bonuses earned before your maintenance is reached are held, and paid the moment it is — or
+              cancelled if the month ends without it.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Upgrade */}
+      <section className="section section--tight" id="upgrade">
+        <div className="shell">
+          <div className={styles.head}>
+            <h2 className={styles.h2}>The upgrade bonus</h2>
+            <p className="lede">
+              The more you help the people you sponsored grow, the more you are rewarded. When someone you
+              introduced moves up to a bigger pack, you earn a bonus on the difference in PV, at the rate of the
+              pack they reached. They pay only the price difference.
+            </p>
+          </div>
+          <div className={styles.discountGrid}>
+            {PACKAGES.map((p) => (
+              <div className={styles.discountCell} key={p.id}>
+                <span className={`${styles.discountPct} num`}>{formatPct(p.upgrade)}</span>
+                <span className={styles.discountName}>{p.name}</span>
+                <span className={styles.discountNote}>of the PV difference</span>
+              </div>
+            ))}
+          </div>
+          <p style={{ marginTop: 26, fontSize: "var(--t-s)", color: "var(--text-muted)", maxWidth: "62ch" }}>
+            Worked through: someone you sponsored moves from {PACKAGE_BY_ID.index.name} (
+            {PACKAGE_BY_ID.index.pv} PV) to {PACKAGE_BY_ID.ring.name} ({PACKAGE_BY_ID.ring.pv} PV). The difference
+            is {upgradeEarnings(PACKAGE_BY_ID.index, PACKAGE_BY_ID.ring).pv} PV ={" "}
+            <span className="num">{formatFcfa(upgradeEarnings(PACKAGE_BY_ID.index, PACKAGE_BY_ID.ring).base)}</span>.
+            At {formatPct(PACKAGE_BY_ID.ring.upgrade)}, your upgrade bonus is{" "}
+            <span className="num">{formatFcfa(upgradeEarnings(PACKAGE_BY_ID.index, PACKAGE_BY_ID.ring).total)}</span>.
+          </p>
+        </div>
+      </section>
+
+      {/* Fast Shop */}
+      <section className="section section--tight" id="fastshop" style={{ background: "var(--paper-deep)" }}>
+        <div className="shell">
+          <div className={styles.head}>
+            <h2 className={styles.h2}>Fast Shop — 24 hours of exceptional prices</h2>
+            <p className="lede">
+              Once your monthly maintenance is reached, you get a {FAST_SHOP.hours}-hour window to buy products
+              at even lower prices than your personal shopping discount. It rewards maintaining, builds loyalty and
+              keeps the whole network buying at the end of every month.
+            </p>
+          </div>
         </div>
       </section>
 

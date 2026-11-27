@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { t } from "@/i18n/fr";
+import { PACKAGES } from "@/lib/plan";
 import { formatDate, formatFcfa } from "@/lib/format";
 import { EmptyState, Notice, StatusPill, ui } from "@/components/portal/ui";
 import { adminFetch, useAdminData } from "./useAdmin";
@@ -9,6 +10,10 @@ import { adminFetch, useAdminData } from "./useAdmin";
 type Order = {
   _id: string;
   number: string;
+  kind: "marketplace" | "upgrade";
+  packageId?: string | null;
+  fromPackage?: string | null;
+  pvTotal: number;
   buyer: string | null;
   guest: { name: string; phone: string } | null;
   shipping: { address: string; city: string } | null;
@@ -43,6 +48,8 @@ const NEXT: Record<string, { to: string; label: string; danger?: boolean }[]> = 
   ],
   delivered: [{ to: "refunded", label: "Rembourser", danger: true }],
 };
+
+const PKG_NAME: Record<string, string> = Object.fromEntries(PACKAGES.map((p) => [p.id, p.name]));
 
 export function OrdersPanel() {
   const [status, setStatus] = useState("pending");
@@ -114,9 +121,16 @@ export function OrdersPanel() {
                     </div>
                   </td>
                   <td className={ui.rowMeta}>
-                    {o.items.map((l) => (
-                      <div key={l.name}>{l.qty} × {l.name}</div>
-                    ))}
+                    {o.kind === "upgrade" ? (
+                      <div>
+                        <strong>Changement de pack</strong> : {PKG_NAME[o.fromPackage ?? ""] ?? o.fromPackage} →{" "}
+                        {PKG_NAME[o.packageId ?? ""] ?? o.packageId} (+{o.pvTotal} PV)
+                      </div>
+                    ) : (
+                      o.items.map((l) => (
+                        <div key={l.name}>{l.qty} × {l.name}</div>
+                      ))
+                    )}
                   </td>
                   <td className={ui.num}>{formatFcfa(o.total)}</td>
                   <td>
@@ -127,7 +141,7 @@ export function OrdersPanel() {
                     </div>
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
-                    {(NEXT[o.status] ?? []).map((n) => (
+                    {(o.kind === "upgrade" ? (o.status === "pending" ? NEXT.pending : []) : NEXT[o.status] ?? []).map((n) => (
                       <button key={n.to} className={`${ui.btn} ${ui.btnSmall} ${n.danger ? ui.btnGhost : ""}`} style={{ marginRight: 4 }} onClick={() => move(o, n.to)}>
                         {n.label}
                       </button>
