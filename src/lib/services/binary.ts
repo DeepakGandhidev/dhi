@@ -30,9 +30,13 @@ export function matchLegs(left: number, right: number, pairPv: number) {
   return { pairs, matchedPv, carryLeft: left - matchedPv, carryRight: right - matchedPv };
 }
 
-/** Binary bonus on matched volume: PV → FCFA, then the package rate, floored. */
-export function binaryBonus(matchedPv: number, pvValue: number, binaryBps: number) {
-  return applyBps(pvToFcfaExact(matchedPv, pvValue), binaryBps);
+/**
+ * Binary bonus on balanced volume: PV → FCFA, then the package rate, floored.
+ * Balanced PV counts both legs of every pair (25 left + 25 right = 50), so
+ * pass `matchedPv × 2`, where matchedPv is what was taken off each leg.
+ */
+export function binaryBonus(balancedPv: number, pvValue: number, binaryBps: number) {
+  return applyBps(pvToFcfaExact(balancedPv, pvValue), binaryBps);
 }
 
 /** The binary day runs midnight to midnight UTC (Lomé time). */
@@ -189,7 +193,8 @@ export async function runMatching(
     carryLeft: bv.carryLeft - matchedPv,
     carryRight: bv.carryRight - matchedPv,
   };
-  const amount = binaryBonus(m.matchedPv, rules.pvValue, pkg.binaryBps);
+  const balancedPv = m.matchedPv * 2; // both legs of every pair
+  const amount = binaryBonus(balancedPv, rules.pvValue, pkg.binaryBps);
   const cumulative = bv.matchedPv + m.matchedPv;
 
   // Conditional on the carry we read, so a concurrent match cannot pay twice.
@@ -216,6 +221,7 @@ export async function runMatching(
         pairs: m.pairs,
         pairPv: rules.pairPv,
         matchedPv: m.matchedPv,
+        balancedPv,
         carryLeftAfter: m.carryLeft,
         carryRightAfter: m.carryRight,
         maxPairsPerDay: pkg.maxPairsPerDay,
@@ -225,7 +231,7 @@ export async function runMatching(
         package: member.packageId,
         rulesVersion: rules.version,
       },
-      description: `${m.pairs} paire${m.pairs > 1 ? "s" : ""} · ${m.matchedPv} PV appariés à ${pkg.binaryBps / 100} % (${pkg.name})`,
+      description: `${m.pairs} paire${m.pairs > 1 ? "s" : ""} · ${balancedPv} PV équilibrés × ${rules.pvValue} × ${pkg.binaryBps / 100} % (${pkg.name})`,
       key: `binary:${memberCode}:${cumulative}`,
     },
     session

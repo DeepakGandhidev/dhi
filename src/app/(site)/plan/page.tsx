@@ -12,6 +12,7 @@ import {
   matchingEarnings,
   sponsorshipEarnings,
   PAIR_PV,
+  PAIR_BALANCED_PV,
   PV_VALUE,
   NETWORK_BELOW,
   NETWORK_TOTAL,
@@ -156,11 +157,11 @@ export default function PlanPage() {
           <div style={{ display: "grid", justifyItems: "center" }}>
             <div className={styles.matchBadge}>
               <span className={`${styles.matchSum} num`}>
-                {PAIR_PV} PV left + {PAIR_PV} PV right = 1 pair
+                {PAIR_PV} PV left + {PAIR_PV} PV right = 1 pair = {PAIR_BALANCED_PV} balanced PV
               </span>
               <span className={styles.matchNote}>
-                A pair is worth {formatFcfa(pvToFcfa(PAIR_PV))} of volume. You are paid your
-                package rate on that.
+                Bonus = balanced PV × {PV_VALUE} × your package rate. One pair is{" "}
+                {formatFcfa(pvToFcfa(PAIR_BALANCED_PV))} of balanced volume.
               </span>
             </div>
           </div>

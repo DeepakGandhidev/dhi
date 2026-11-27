@@ -5,6 +5,7 @@ import styles from "./BinaryCalculator.module.css";
 import {
   PACKAGES,
   PAIR_PV,
+  PAIR_BALANCED_PV,
   PV_VALUE,
   binaryEarnings,
   formatFcfa,
@@ -145,7 +146,7 @@ export function BinaryCalculator() {
           <div className={styles.workRow}>
             <span>Value of one pair</span>
             <span className="num">
-              {PAIR_PV} × {PV_VALUE} = {formatFcfa(pvToFcfa(PAIR_PV))}
+              ({PAIR_PV} + {PAIR_PV}) × {PV_VALUE} = {formatFcfa(pvToFcfa(PAIR_BALANCED_PV))}
             </span>
           </div>
           <div className={styles.workRow}>

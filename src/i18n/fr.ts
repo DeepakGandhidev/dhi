@@ -70,7 +70,7 @@ export const fr = {
   bonusTypes: {
     DIRECT_SPONSORSHIP: "Parrainage direct",
     INDIRECT_SPONSORSHIP: "Parrainage indirect",
-    MATCHING: "Bonus de matching",
+    MATCHING: "Bonus de correspondance",
     BINARY: "Bonus binaire",
     FAST_CUMULATION: "Fast Cumulation",
     AFFILIATE_COMMISSION: "Commission marketplace",

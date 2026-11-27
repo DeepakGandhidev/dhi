@@ -9,6 +9,7 @@ import { IMAGES } from "@/lib/images";
 import {
   PACKAGE_BY_ID,
   PAIR_PV,
+  PAIR_BALANCED_PV,
   PV_VALUE,
   binaryEarnings,
   directEarnings,
@@ -123,7 +124,7 @@ export default function Home() {
               <p style={{ fontSize: "var(--t-s)", color: "var(--text-muted)" }}>
                 {ring.name} pays {formatPct(ring.direct)} on direct sponsorship and{" "}
                 {formatPct(ring.binary)} on each pair. One pair is{" "}
-                <span className="num">{PAIR_PV} × {PV_VALUE} = {formatFcfa(pvToFcfa(PAIR_PV))}</span>,
+                <span className="num">({PAIR_PV} + {PAIR_PV}) × {PV_VALUE} = {formatFcfa(pvToFcfa(PAIR_BALANCED_PV))}</span>,
                 so {formatPct(ring.binary)} of it is{" "}
                 <span className="num">{formatFcfa(onePair.perPair)}</span>.
               </p>

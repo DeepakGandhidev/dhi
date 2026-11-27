@@ -6,6 +6,12 @@
 
 export const PV_VALUE = 500; // 1 PV = 500 FCFA
 export const PAIR_PV = 25; // a binary pair is 25 PV on each side
+/**
+ * The volume a pair is paid on: both sides together, 25 + 25 = 50 balanced
+ * PV. Binary bonus = balanced PV × 500 × package rate, so one pair pays
+ * 50 × 500 × rate (Starter: 25 000 × 10% = 2 500 FCFA).
+ */
+export const PAIR_BALANCED_PV = PAIR_PV * 2;
 export const CURRENCY = "FCFA";
 
 export type PackageId = "little" | "index" | "ring" | "middle" | "thumb";
@@ -299,7 +305,7 @@ export function pairsFrom(leftPv: number, rightPv: number) {
  */
 export function binaryEarnings(pkg: Package, leftPv: number, rightPv: number) {
   const p = pairsFrom(leftPv, rightPv);
-  const perPair = pvToFcfa(PAIR_PV) * pkg.binary; // e.g. 12 500 x 18%
+  const perPair = pvToFcfa(PAIR_BALANCED_PV) * pkg.binary; // e.g. 25 000 x 18%
   const paidPairs = Math.min(p.pairs, pkg.maxPairsPerDay);
   return { ...p, perPair, paidPairs, heldPairs: p.pairs - paidPairs, total: perPair * paidPairs };
 }

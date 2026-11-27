@@ -1,4 +1,4 @@
-import { PACKAGES, PAIR_PV, formatFcfa, formatPct, pvToFcfa, sponsorshipTotal } from "@/lib/plan";
+import { PACKAGES, PAIR_PV, PAIR_BALANCED_PV, formatFcfa, formatPct, pvToFcfa, sponsorshipTotal } from "@/lib/plan";
 import styles from "./RateTable.module.css";
 
 /**
@@ -12,7 +12,7 @@ export function RateTable({ highlight }: { highlight?: string }) {
     { label: "Price", get: (p: (typeof PACKAGES)[number]) => formatFcfa(p.amount), note: "one payment" },
     { label: "Direct sponsorship (G1)", get: (p: (typeof PACKAGES)[number]) => formatPct(p.direct), note: "of each recruit's PV value" },
     { label: "Sponsorship, all generations", get: (p: (typeof PACKAGES)[number]) => `${formatPct(sponsorshipTotal(p))} · G1–G${p.sponsorship.length}`, note: "direct plus indirect" },
-    { label: `Binary, per ${PAIR_PV} PV pair`, get: (p: (typeof PACKAGES)[number]) => formatPct(p.binary), note: `of the pair's ${formatFcfa(pvToFcfa(PAIR_PV))}` },
+    { label: `Binary, per ${PAIR_PV} PV pair`, get: (p: (typeof PACKAGES)[number]) => formatPct(p.binary), note: `of the pair's ${PAIR_BALANCED_PV} balanced PV (${formatFcfa(pvToFcfa(PAIR_BALANCED_PV))})` },
     { label: "Maximum pairs per day", get: (p: (typeof PACKAGES)[number]) => `${p.maxPairsPerDay}`, note: "a ceiling, not a promise" },
     { label: "Matching bonus", get: (p: (typeof PACKAGES)[number]) => (p.matching.length ? p.matching.map((r, i) => `G${i + 1} ${formatPct(r)}`).join(" · ") : "—"), note: "of your line's binary bonus" },
     { label: "Your own purchases", get: (p: (typeof PACKAGES)[number]) => formatPct(p.discount), note: "off every order" },

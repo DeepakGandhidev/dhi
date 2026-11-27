@@ -117,7 +117,7 @@ describe("binary bonus", () => {
     expect(bv).toMatchObject({ carryLeft: 50, carryRight: 0, matchedPv: 25, pairs: 1 });
 
     const bin = await BonusEntry.findOne({ member: root, type: "BINARY" }).lean();
-    expect(bin!.amount).toBe(2250); // 25 × 500 × 18%
+    expect(bin!.amount).toBe(4500); // (25 + 25) × 500 × 18%
     expect(bin!.details).toMatchObject({ leftBefore: 75, rightBefore: 25, matchedPv: 25, carryLeftAfter: 50, carryRightAfter: 0 });
 
     // The carried 50 PV is still there for the next right-side volume.
@@ -217,24 +217,24 @@ describe("matching bonus", () => {
     const p = await joinActive(m, "left", "ring");
     const x = await joinActive(p, "left", "ring");
     const s = await joinActive(x, "left", "little");
-    await joinActive(x, "right", "little"); // x: 25 / 25 → 1 pair → 12 500 × 18% = 2 250
+    await joinActive(x, "right", "little"); // x: 25 / 25 → 1 pair → 50 PV × 500 × 18% = 4 500
 
     const bin = await BonusEntry.findOne({ member: x, type: "BINARY" }).lean();
-    expect(bin!.amount).toBe(2_250);
+    expect(bin!.amount).toBe(4_500);
     const match = (member: string) => BonusEntry.findOne({ member, type: "MATCHING", fromMember: x }).lean();
-    expect(await match(p)).toMatchObject({ generation: 1, rateBps: 200, amount: 45, status: "approved" });
-    expect(await match(m)).toMatchObject({ generation: 2, rateBps: 100, amount: 22 }); // 22.5 floored
-    expect(await match(top)).toMatchObject({ generation: 3, rateBps: 100, amount: 22 });
+    expect(await match(p)).toMatchObject({ generation: 1, rateBps: 200, amount: 90, status: "approved" });
+    expect(await match(m)).toMatchObject({ generation: 2, rateBps: 100, amount: 45 });
+    expect(await match(top)).toMatchObject({ generation: 3, rateBps: 100, amount: 45 });
     // The binary bonus itself is untouched.
-    expect((await getWallet(x)).lifetime).toBeGreaterThanOrEqual(2_250);
+    expect((await getWallet(x)).lifetime).toBeGreaterThanOrEqual(4_500);
 
     // s (Starter) earns a pair too; its sponsor x is Premium → G1 only, and s itself never matches.
     await joinActive(s, "left", "little");
     await joinActive(s, "right", "little");
     expect(await BonusEntry.countDocuments({ member: s, type: "MATCHING" })).toBe(0);
     const fromS = await BonusEntry.find({ type: "MATCHING", fromMember: s }).lean();
-    // s: 1 pair at 10% = 1 250 → x G1 2% = 25, p G2: Premium has no G2, m G3: Master has no G3
-    expect(fromS.map((e) => [e.member, e.amount])).toEqual([[x, 25]]);
+    // s: 1 pair at 10% = 2 500 → x G1 2% = 50, p G2: Premium has no G2, m G3: Master has no G3
+    expect(fromS.map((e) => [e.member, e.amount])).toEqual([[x, 50]]);
     expect(await getWallet(p)).toEqual(await reconcileWallet(p));
   });
 });
@@ -247,7 +247,7 @@ describe("daily pair cap", () => {
 
     let bins = await BonusEntry.find({ member: root, type: "BINARY" }).lean();
     expect(bins).toHaveLength(1);
-    expect(bins[0].amount).toBe(5_000); // 4 × 12 500 × 10%
+    expect(bins[0].amount).toBe(10_000); // 4 pairs × 50 PV × 500 × 10%
     expect(bins[0].details).toMatchObject({ pairs: 4, pairsHeldByCap: 1, maxPairsPerDay: 4, pairsPaidToday: 4 });
     expect(await BinaryVolume.findOne({ member: root }).lean()).toMatchObject({ carryLeft: 25, carryRight: 25, pairs: 4 });
 
@@ -258,7 +258,7 @@ describe("daily pair cap", () => {
     // The next day the held pair is paid.
     await BonusEntry.collection.updateOne({ _id: bins[0]._id }, { $set: { createdAt: new Date(Date.now() - 36 * 3600_000) } });
     const late = await releaseHeldPairs(root);
-    expect(late!.amount).toBe(1_250);
+    expect(late!.amount).toBe(2_500);
     bins = await BonusEntry.find({ member: root, type: "BINARY" }).lean();
     expect(bins).toHaveLength(2);
     expect(await BinaryVolume.findOne({ member: root }).lean()).toMatchObject({ carryLeft: 0, carryRight: 0, pairs: 5 });

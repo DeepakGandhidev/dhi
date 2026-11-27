@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BinaryCalculator } from "@/components/BinaryCalculator";
 import { EarningsCalculator } from "@/components/EarningsCalculator";
-import { PV_VALUE, PAIR_PV, formatFcfa, pvToFcfa } from "@/lib/plan";
+import { PV_VALUE, PAIR_PV, PAIR_BALANCED_PV, formatFcfa, pvToFcfa } from "@/lib/plan";
 
 export const metadata: Metadata = {
   title: "Calculator",
@@ -20,9 +20,9 @@ export default function CalculatorPage() {
             </h1>
             <p className="lede">
               One point of volume is <span className="num">{PV_VALUE} FCFA</span>. A pair is{" "}
-              <span className="num">{PAIR_PV} PV</span> on each side, so one pair is{" "}
-              <span className="num">{formatFcfa(pvToFcfa(PAIR_PV))}</span> of volume. Everything
-              else is a percentage set by your package.
+              <span className="num">{PAIR_PV} PV</span> on each side — {PAIR_BALANCED_PV} balanced PV, so
+              one pair is <span className="num">{formatFcfa(pvToFcfa(PAIR_BALANCED_PV))}</span> of
+              volume. Everything else is a percentage set by your package.
             </p>
           </div>
         </div>

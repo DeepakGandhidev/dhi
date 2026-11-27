@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 const TABS = [
   { id: "direct", label: "Parrainage", types: ["DIRECT_SPONSORSHIP", "INDIRECT_SPONSORSHIP"] },
   { id: "binary", label: "Bonus binaire", types: ["BINARY"] },
-  { id: "matching", label: "Bonus de matching", types: ["MATCHING"] },
+  { id: "matching", label: "Bonus de correspondance", types: ["MATCHING"] },
   { id: "fast", label: "Fast Cumulation", types: ["FAST_CUMULATION"] },
   { id: "affiliate", label: "Commissions marketplace", types: ["AFFILIATE_COMMISSION"] },
   { id: "other", label: "Autres bonus", types: ["AWARD", "ADJUSTMENT"] },
@@ -104,7 +104,7 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
               </>
             ) : (
               <>
-                Le bonus de matching est réservé aux packs {rules.packages.ring.name},{" "}
+                Le bonus de correspondance est réservé aux packs {rules.packages.ring.name},{" "}
                 {rules.packages.middle.name} et {rules.packages.thumb.name}. Votre pack {pkg.name}{" "}
                 n&apos;y donne pas droit.
               </>
@@ -116,10 +116,11 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
               <StatCard icon="network" label="PV gauche (report)" value={formatPv(extra.carryLeft)} hint={`Cumul ${formatNumber(extra.totalLeft)}`} />
               <StatCard icon="network" label="PV droite (report)" value={formatPv(extra.carryRight)} hint={`Cumul ${formatNumber(extra.totalRight)}`} tone="blue" />
               <StatCard icon="check" label="PV appariés" value={formatPv(extra.matchedPv)} hint={`${extra.pairs} paires`} tone="gold" />
-              <StatCard icon="pv" label="Pourcentage" value={formatBps(pkg.binaryBps)} hint={`${formatFcfa(applyBps(rules.pairPv * rules.pvValue, pkg.binaryBps))} par paire`} tone="purple" />
+              <StatCard icon="pv" label="Pourcentage" value={formatBps(pkg.binaryBps)} hint={`${formatFcfa(applyBps(rules.pairPv * 2 * rules.pvValue, pkg.binaryBps))} par paire`} tone="purple" />
             </div>
             <p className={ui.pageSub} style={{ margin: 0 }}>
-              {rules.pairPv} PV à gauche + {rules.pairPv} PV à droite = 1 paire. Seules les paires
+              {rules.pairPv} PV à gauche + {rules.pairPv} PV à droite = 1 paire = {rules.pairPv * 2} PV
+              équilibrés. Bonus = PV équilibrés × {rules.pvValue} × {formatBps(pkg.binaryBps)}. Seules les paires
               complètes sont payées ; le volume non apparié reste en report sur sa branche. Seul le
               volume des {rules.generationLimit} premières générations compte. Votre pack {pkg.name}{" "}
               est payé sur {pkg.maxPairsPerDay} paires par jour au maximum ; les paires au-delà
@@ -182,7 +183,7 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
                       {b.rateBps ? <span>{formatBps(b.rateBps)}</span> : null}
                       {b.type === "BINARY" ? (
                         <span>
-                          G {d.leftBefore} / D {d.rightBefore} PV → {d.matchedPv} PV appariés → report G {d.carryLeftAfter} / D {d.carryRightAfter}
+                          G {d.leftBefore} / D {d.rightBefore} PV → {d.pairs} paire(s) = {d.balancedPv ?? Number(d.matchedPv) * 2} PV équilibrés → report G {d.carryLeftAfter} / D {d.carryRightAfter}
                         </span>
                       ) : null}
                       {b.type === "BINARY" && Number(d.pairsHeldByCap) > 0 ? (

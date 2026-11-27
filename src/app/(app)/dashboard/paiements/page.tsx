@@ -19,7 +19,7 @@ const FILTERS: { id: string; label: string }[] = [
   { id: "DIRECT_SPONSORSHIP", label: "Parrainage direct" },
   { id: "INDIRECT_SPONSORSHIP", label: "Parrainage indirect" },
   { id: "BINARY", label: "Binaire" },
-  { id: "MATCHING", label: "Matching" },
+  { id: "MATCHING", label: "Correspondance" },
   { id: "FAST_CUMULATION", label: "Fast Cumulation" },
   { id: "AFFILIATE_COMMISSION", label: "Commissions" },
   { id: "PAYOUT", label: "Retraits" },
@@ -65,7 +65,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
             <dd>{formatFcfa(byType("INDIRECT_SPONSORSHIP"))}</dd>
             <dt>Bonus binaire</dt>
             <dd>{formatFcfa(byType("BINARY"))}</dd>
-            <dt>Bonus de matching</dt>
+            <dt>Bonus de correspondance</dt>
             <dd>{formatFcfa(byType("MATCHING"))}</dd>
             <dt>Fast Cumulation</dt>
             <dd>{formatFcfa(byType("FAST_CUMULATION"))}</dd>

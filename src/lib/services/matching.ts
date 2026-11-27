@@ -73,7 +73,7 @@ export async function payMatchingBonuses(
           earnerPackage: upline.packageId,
           rulesVersion: rules.version,
         },
-        description: `Bonus de matching G${generation} : ${rateBps / 100} % du bonus binaire de ${earner} (${formatFcfa(binary.amount)})`,
+        description: `Bonus de correspondance G${generation} : ${rateBps / 100} % du bonus binaire de ${earner} (${formatFcfa(binary.amount)})`,
         key: `matching:${binary.key}:${generation}`,
       },
       session
@@ -84,7 +84,7 @@ export async function payMatchingBonuses(
         session,
         upline.memberCode,
         "bonus_earned",
-        `Bonus de matching (G${generation})`,
+        `Bonus de correspondance (G${generation})`,
         `${rateBps / 100} % du bonus binaire de ${earner} : ${formatFcfa(amount)} crédités.`,
         "/dashboard/bonus?tab=matching"
       );

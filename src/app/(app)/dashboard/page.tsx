@@ -173,7 +173,7 @@ export default async function DashboardHome() {
               <dd>
                 {d.binaryToday.pairs} / {d.binaryToday.max}
               </dd>
-              <dt>Bonus de matching</dt>
+              <dt>Bonus de correspondance</dt>
               <dd>
                 {d.package.matchingBps.length
                   ? d.package.matchingBps.map((bps, i) => `G${i + 1} ${formatBps(bps)}`).join(" · ")

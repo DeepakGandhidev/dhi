@@ -29,7 +29,7 @@ export function LegsCard({
   const max = Math.max(binary.carryLeft, binary.carryRight, pairPv);
   const weak = binary.carryLeft === binary.carryRight ? null : binary.carryLeft < binary.carryRight ? "left" : "right";
   const needed = Math.max(0, pairPv - Math.min(binary.carryLeft, binary.carryRight));
-  const perPair = applyBps(pairPv * pvValue, rateBps);
+  const perPair = applyBps(pairPv * 2 * pvValue, rateBps); // 25 + 25 = 50 balanced PV
 
   return (
     <section className={ui.card}>
@@ -75,8 +75,10 @@ export function LegsCard({
       <p className={s.hint}>
         <Icon name="info" size={15} />
         {active
-          ? `${pairPv} PV à gauche + ${pairPv} PV à droite = 1 paire, payée ${formatBps(rateBps)}. ${
-              weak
+          ? `${pairPv} PV à gauche + ${pairPv} PV à droite = 1 paire de ${pairPv * 2} PV équilibrés, payée ${formatBps(rateBps)}. ${
+              needed === 0
+                ? `${Math.floor(Math.min(binary.carryLeft, binary.carryRight) / pairPv)} paire(s) en attente : le plafond de paires du jour est atteint, elles seront payées les jours suivants`
+                : weak
                 ? `Il manque ${needed} PV sur la branche ${weak === "right" ? "droite" : "gauche"} pour la prochaine paire`
                 : `Il faut ${needed} PV de chaque côté pour la prochaine paire`
             } ; le volume non apparié est reporté.`

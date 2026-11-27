@@ -6,7 +6,7 @@ import { directBonus } from "@/lib/services/direct";
 import { priceLine, commissionFor, memberDiscountBps } from "@/lib/services/orders";
 import { defaultRules, mergeRules } from "@/lib/services/rules";
 import { evaluateAward, type AwardInputs } from "@/lib/services/awards";
-import { NETWORK_BELOW, NETWORK_TOTAL, GENERATIONS, PACKAGES, PV_VALUE, STAR_LEG_PV, pvToFcfa, sponsorshipTotal } from "@/lib/plan";
+import { NETWORK_BELOW, NETWORK_TOTAL, GENERATIONS, PACKAGES, PACKAGE_BY_ID, PAIR_BALANCED_PV, binaryEarnings, PV_VALUE, STAR_LEG_PV, pvToFcfa, sponsorshipTotal } from "@/lib/plan";
 
 const rules = defaultRules();
 
@@ -78,13 +78,16 @@ describe("binary matching", () => {
     expect(m.carryRight).toBe(cr);
   });
 
-  it("pays each package its rate on one 25 PV pair", () => {
+  it("pays each package its rate on one pair's 50 balanced PV", () => {
+    // 25 left + 25 right = 50 balanced PV × 500 = 25 000 FCFA per pair
+    expect(PAIR_BALANCED_PV).toBe(50);
     const p = rules.packages;
-    expect(binaryBonus(25, 500, p.little.binaryBps)).toBe(1250);
-    expect(binaryBonus(25, 500, p.index.binaryBps)).toBe(1875);
-    expect(binaryBonus(25, 500, p.ring.binaryBps)).toBe(2250);
-    expect(binaryBonus(25, 500, p.middle.binaryBps)).toBe(2375);
-    expect(binaryBonus(25, 500, p.thumb.binaryBps)).toBe(2500);
+    expect(binaryBonus(50, 500, p.little.binaryBps)).toBe(2500);
+    expect(binaryBonus(50, 500, p.index.binaryBps)).toBe(3750);
+    expect(binaryBonus(50, 500, p.ring.binaryBps)).toBe(4500);
+    expect(binaryBonus(50, 500, p.middle.binaryBps)).toBe(4750);
+    expect(binaryBonus(50, 500, p.thumb.binaryBps)).toBe(5000);
+    expect(binaryEarnings(PACKAGE_BY_ID.little, 25, 25).total).toBe(2500);
     // A rate with a half franc in it never pays the half: 12 500 × 22.5% = 2 812.5
     expect(binaryBonus(25, 500, 2250)).toBe(2812);
   });
