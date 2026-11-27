@@ -22,6 +22,7 @@ const FILTERS: { id: string; label: string }[] = [
   { id: "MATCHING", label: "Correspondance" },
   { id: "GENERATIONAL_PURCHASE", label: "Générationnel" },
   { id: "UPGRADE", label: "Upgrade" },
+  { id: "MUTUAL_SUPPORT", label: "Entraide" },
   { id: "FAST_CUMULATION", label: "Fast Cumulation" },
   { id: "AFFILIATE_COMMISSION", label: "Commissions" },
   { id: "PAYOUT", label: "Retraits" },
@@ -73,6 +74,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
             <dd>{formatFcfa(byType("GENERATIONAL_PURCHASE"))}</dd>
             <dt>Bonus upgrade</dt>
             <dd>{formatFcfa(byType("UPGRADE"))}</dd>
+            <dt>Bonus d&apos;entraide</dt>
+            <dd>{formatFcfa(byType("MUTUAL_SUPPORT"))}</dd>
             <dt>Fast Cumulation</dt>
             <dd>{formatFcfa(byType("FAST_CUMULATION"))}</dd>
             <dt>Commissions marketplace</dt>

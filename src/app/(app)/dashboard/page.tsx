@@ -179,6 +179,8 @@ export default async function DashboardHome() {
                   ? d.package.matchingBps.map((bps, i) => `G${i + 1} ${formatBps(bps)}`).join(" · ")
                   : "Packs Premium, Master et Infinity"}
               </dd>
+              <dt>Bonus d&apos;entraide</dt>
+              <dd>{formatBps(d.package.mutualSupportBps)} des bonus de votre parrain</dd>
               <dt>Remise achats personnels</dt>
               <dd>{formatBps(d.package.discountBps)}</dd>
               <dt>Valeur du PV</dt>

@@ -101,7 +101,10 @@ describe("activation, PV and direct sponsorship", () => {
     await activateMember(s, "office");
     bonus = await BonusEntry.findOne({ member: s, type: "DIRECT_SPONSORSHIP" }).lean();
     expect(bonus!.status).toBe("approved");
-    expect(await getWallet(s)).toMatchObject({ pending: 0, available: bonus!.amount });
+    // Plus 3% Mutual Support on root's direct bonus for s, credited once s is active.
+    const support = await BonusEntry.findOne({ member: s, type: "MUTUAL_SUPPORT" }).lean();
+    expect(support!.amount).toBe(506); // 3% of 125 × 500 × 27% = 16 875
+    expect(await getWallet(s)).toMatchObject({ pending: 0, available: bonus!.amount + support!.amount });
   });
 });
 

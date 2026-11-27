@@ -197,3 +197,45 @@ describe("package upgrade", () => {
     expect(await Order.countDocuments({ kind: "upgrade", status: "pending" })).toBe(0);
   });
 });
+
+describe("Mutual Support Bonus", () => {
+  it("pays each G1 a share of their sponsor's credited plan bonuses, by the G1's own pack", async () => {
+    const top = await joinActive(undefined, "left", "thumb");
+    const s = await joinActive(top, "left", "ring"); // the sponsor
+    const a = await joinActive(s, "left", "middle"); // Master G1 of s: 4%
+    // s's direct bonus on a: 400 PV × 500 × 21% = 42 000 → nothing to a yet (a was not active when it paid)
+    const b = await joinActive(s, "right", "little"); // Starter G1 of s: 1%
+    // s's direct bonus on b: 25 × 500 × 21% = 2 625; s's binary: 1 pair → 50 × 500 × 18% = 4 500
+    const direct = await BonusEntry.findOne({ member: s, type: "DIRECT_SPONSORSHIP", fromMember: b }).lean();
+    const binary = await BonusEntry.findOne({ member: s, type: "BINARY" }).lean();
+    expect(direct!.amount).toBe(2_625);
+    expect(binary!.amount).toBe(4_500);
+
+    const toA = await BonusEntry.find({ member: a, type: "MUTUAL_SUPPORT" }).lean();
+    const fromSource = (id: unknown) => toA.find((e) => e.sourceId === String(id));
+    expect(fromSource(direct!._id)).toMatchObject({ amount: 105, rateBps: 400, fromMember: s }); // 4% of 2 625
+    expect(fromSource(binary!._id)).toMatchObject({ amount: 180 }); // 4% of 4 500
+    const toB = await BonusEntry.find({ member: b, type: "MUTUAL_SUPPORT" }).lean();
+    expect(toB.find((e) => e.sourceId === String(binary!._id))).toMatchObject({ amount: 45, rateBps: 100 });
+
+    // Not on its own kind, and not on award prizes.
+    expect(await BonusEntry.countDocuments({ type: "MUTUAL_SUPPORT", "details.sponsorBonusType": { $in: ["MUTUAL_SUPPORT", "AWARD"] } })).toBe(0);
+    expect(await getWallet(a)).toEqual(await reconcileWallet(a));
+  });
+
+  it("waits for a pending bonus and is reversed with it", async () => {
+    const top = await joinActive(undefined, "left", "thumb");
+    const s = await joinActive(top, "left", "ring");
+    const a = await joinActive(s, "left", "thumb"); // Infinity G1 of s: 5%
+    await buy(s, 50); // s maintained
+    const order = await buy(a, 60); // s earns Premium G1 3% of 30 000 = 900, credited
+    const purchase = await BonusEntry.findOne({ member: s, type: "GENERATIONAL_PURCHASE" }).lean();
+    expect(purchase).toMatchObject({ amount: 900, status: "approved" });
+    const support = await BonusEntry.findOne({ member: a, type: "MUTUAL_SUPPORT", sourceId: String(purchase!._id) }).lean();
+    expect(support).toMatchObject({ amount: 45, status: "approved" }); // 5% of 900
+
+    await setOrderStatus(String(order._id), "refunded", "office", { note: "Retour" });
+    expect((await BonusEntry.findById(support!._id).lean())!.status).toBe("reversed");
+    expect(await getWallet(a)).toEqual(await reconcileWallet(a));
+  });
+});

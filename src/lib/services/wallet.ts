@@ -1,18 +1,19 @@
 import type { ClientSession } from "mongoose";
 import {
   BonusEntry,
+  Member,
   Payout,
   Wallet,
   type BonusEntryDoc,
   type BonusType,
   type PayoutStatus,
 } from "../models";
-import { assertFcfa } from "../money";
+import { applyBps, assertFcfa } from "../money";
 import { notify } from "./notifications";
 import { getRules } from "./rules";
 import { BusinessError } from "./tx";
 import { nextReference } from "./counters";
-import { formatFcfa } from "../plan";
+import { MUTUAL_SUPPORT_SOURCES, formatFcfa, type PackageId } from "../plan";
 
 /**
  * The bonus ledger and the wallet it feeds. Every function here takes the
@@ -66,7 +67,56 @@ export async function recordBonus(b: NewBonus, session: ClientSession) {
         : { pending: b.amount };
     await Wallet.updateOne({ member: b.member }, { $inc: inc }, { upsert: true, session });
   }
+  if (b.status === "approved") await payMutualSupport(entry.toObject() as BonusEntryDoc, session);
   return entry;
+}
+
+/**
+ * Mutual Support Bonus. When a plan bonus is credited to a member, every
+ * active member they personally sponsored (their G1) earns a share of it,
+ * at the rate of that G1's own pack: Starter 1%, Booster 2%, Premium 3%,
+ * Master 4%, Infinity 5%. Nothing is taken from the sponsor.
+ *   Sponsor credited 100 000 FCFA of binary → a Master G1 earns 4 000 FCFA
+ * Paid when the sponsor's bonus is credited (never on a pending one), and
+ * taken back if that bonus is later reversed.
+ */
+export async function payMutualSupport(source: BonusEntryDoc, session: ClientSession) {
+  if (!(MUTUAL_SUPPORT_SOURCES as readonly string[]).includes(source.type) || source.amount <= 0) return [];
+  const rules = await getRules(session);
+  const recipients = await Member.find({ sponsorCode: source.member, status: "active" })
+    .select("memberCode packageId")
+    .session(session)
+    .lean<{ memberCode: string; packageId: string }[]>();
+  const paid = [];
+  for (const r of recipients) {
+    const rateBps = rules.packages[r.packageId as PackageId]?.mutualSupportBps ?? 0;
+    const amount = applyBps(source.amount, rateBps);
+    if (amount <= 0) continue;
+    const entry = await recordBonus(
+      {
+        member: r.memberCode,
+        type: "MUTUAL_SUPPORT",
+        amount,
+        rateBps,
+        status: "approved",
+        sourceType: "bonus",
+        sourceId: String(source._id),
+        fromMember: source.member,
+        generation: 1,
+        details: {
+          sponsorBonusType: source.type,
+          sponsorBonus: source.amount,
+          earnerPackage: r.packageId,
+          rulesVersion: rules.version,
+        },
+        description: `Bonus d'entraide : ${rateBps / 100} % du bonus de votre parrain ${source.member} (${formatFcfa(source.amount)})`,
+        key: `mutual:${source._id}:${r.memberCode}`,
+      },
+      session
+    );
+    if (entry) paid.push(entry);
+  }
+  return paid;
 }
 
 /** pending → approved: the money becomes withdrawable. */
@@ -82,6 +132,7 @@ export async function approveBonus(id: string, by: string, session: ClientSessio
     { $inc: { pending: -entry.amount, available: entry.amount, lifetime: entry.amount } },
     { upsert: true, session }
   );
+  await payMutualSupport(entry.toObject() as BonusEntryDoc, session);
   return entry;
 }
 
@@ -102,6 +153,17 @@ export async function reverseBonus(id: string, by: string, session: ClientSessio
       ? { available: -entry.amount, lifetime: -entry.amount }
       : { pending: -entry.amount };
   await Wallet.updateOne({ member: entry.member }, { $inc: inc }, { upsert: true, session });
+  // The Mutual Support paid on this bonus goes with it.
+  const support = await BonusEntry.find({
+    type: "MUTUAL_SUPPORT",
+    sourceType: "bonus",
+    sourceId: String(entry._id),
+    status: { $in: ["pending", "approved"] },
+  })
+    .select("_id")
+    .session(session)
+    .lean();
+  for (const s of support) await reverseBonus(String(s._id), by, session, `${note} (bonus du parrain annulé)`);
   return entry;
 }
 

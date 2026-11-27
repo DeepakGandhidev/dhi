@@ -44,6 +44,8 @@ export type PackageRules = {
   purchaseGenerationBps: number[];
   /** Upgrade bonus rate when someone moves up TO this pack, on the PV difference. */
   upgradeBps: number;
+  /** Mutual Support: share of the sponsor's credited plan bonuses earned by a G1 on this pack. */
+  mutualSupportBps: number;
 };
 
 export type AwardThresholds = {
@@ -105,6 +107,7 @@ export function defaultRules(): Rules {
           discountBps: toBps(p.discount),
           purchaseGenerationBps: p.purchaseGenerations.map(toBps),
           upgradeBps: toBps(p.upgrade),
+          mutualSupportBps: toBps(p.mutualSupport),
         },
       ])
     ) as Record<PackageId, PackageRules>,
@@ -193,6 +196,7 @@ export function mergeRules(base: Rules, overrides: Record<string, unknown>): Rul
         target.maxPairsPerDay = wholePositive(p.maxPairsPerDay, `${id} pairs per day`);
       if (p.discountBps !== undefined) target.discountBps = assertBps(p.discountBps);
       if (p.upgradeBps !== undefined) target.upgradeBps = assertBps(p.upgradeBps);
+      if (p.mutualSupportBps !== undefined) target.mutualSupportBps = assertBps(p.mutualSupportBps);
       if (p.purchaseGenerationBps !== undefined)
         target.purchaseGenerationBps = bpsList(p.purchaseGenerationBps, PURCHASE_GENERATIONS, `${id} purchase generations`);
     }

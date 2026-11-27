@@ -43,6 +43,11 @@ export type Package = {
   purchaseGenerations: number[];
   /** Upgrade bonus: paid to the sponsor on the PV difference when someone moves up to this pack. */
   upgrade: number;
+  /**
+   * Mutual Support Bonus: a member on this pack earns this share of every
+   * plan bonus their own sponsor is credited.
+   */
+  mutualSupport: number;
   blurb: string;
   height: number; // relative finger height in the hero, 0-1
 };
@@ -68,6 +73,7 @@ export const PACKAGES: Package[] = [
     discount: 0.1,
     purchaseGenerations: [0.02],
     upgrade: 0.1,
+    mutualSupport: 0.01,
     blurb: "One product, one position. The smallest way to hold a place in the network.",
     height: 0.58,
   },
@@ -86,6 +92,7 @@ export const PACKAGES: Package[] = [
     discount: 0.15,
     purchaseGenerations: [0.025, 0.01, 0.005],
     upgrade: 0.15,
+    mutualSupport: 0.02,
     blurb: "Three products. Enough stock to sell while you sponsor your first two people.",
     height: 0.84,
   },
@@ -104,6 +111,7 @@ export const PACKAGES: Package[] = [
     discount: 0.2,
     purchaseGenerations: [0.03, 0.015, 0.01, 0.005, 0.005],
     upgrade: 0.2,
+    mutualSupport: 0.03,
     blurb: "Five products, five generations of sponsorship, and the first package with a matching bonus.",
     height: 0.92,
   },
@@ -122,6 +130,7 @@ export const PACKAGES: Package[] = [
     discount: 0.225,
     purchaseGenerations: [0.035, 0.02, 0.015, 0.01, 0.005, 0.005, 0.005],
     upgrade: 0.225,
+    mutualSupport: 0.04,
     blurb: "Sixteen products. Stock for a shop counter, and sponsorship paid through seven generations.",
     height: 1,
   },
@@ -140,6 +149,7 @@ export const PACKAGES: Package[] = [
     discount: 0.25,
     purchaseGenerations: [0.04, 0.025, 0.02, 0.015, 0.01, 0.0075, 0.005, 0.005, 0.005, 0.005],
     upgrade: 0.25,
+    mutualSupport: 0.05,
     blurb: "Sixty-four products and every rate at its ceiling: ten generations of sponsorship, three of matching.",
     height: 0.66,
   },
@@ -363,6 +373,19 @@ export function sponsorshipEarnings(earner: Package, recruit: Package, generatio
   const rate = earner.sponsorship[generation - 1] ?? 0;
   return { base, rate, total: base * rate };
 }
+
+/**
+ * The sponsor bonuses that feed the Mutual Support Bonus: the plan's
+ * earnings, not award prizes, marketplace commissions or office adjustments.
+ */
+export const MUTUAL_SUPPORT_SOURCES = [
+  "DIRECT_SPONSORSHIP",
+  "INDIRECT_SPONSORSHIP",
+  "BINARY",
+  "MATCHING",
+  "GENERATIONAL_PURCHASE",
+  "UPGRADE",
+] as const;
 
 /** Upgrade bonus: the new pack's rate on the PV difference, paid to the sponsor. */
 export function upgradeEarnings(from: Package, to: Package) {

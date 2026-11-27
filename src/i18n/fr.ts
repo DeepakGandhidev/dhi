@@ -73,6 +73,7 @@ export const fr = {
     MATCHING: "Bonus de correspondance",
     GENERATIONAL_PURCHASE: "Bonus générationnel",
     UPGRADE: "Bonus upgrade",
+    MUTUAL_SUPPORT: "Bonus d'entraide",
     BINARY: "Bonus binaire",
     FAST_CUMULATION: "Fast Cumulation",
     AFFILIATE_COMMISSION: "Commission marketplace",

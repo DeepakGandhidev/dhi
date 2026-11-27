@@ -21,6 +21,7 @@ const TABS = [
   { id: "matching", label: "Bonus de correspondance", types: ["MATCHING"] },
   { id: "purchase", label: "Bonus générationnel", types: ["GENERATIONAL_PURCHASE"] },
   { id: "upgrade", label: "Bonus upgrade", types: ["UPGRADE"] },
+  { id: "mutual", label: "Bonus d'entraide", types: ["MUTUAL_SUPPORT"] },
   { id: "fast", label: "Fast Cumulation", types: ["FAST_CUMULATION"] },
   { id: "affiliate", label: "Commissions marketplace", types: ["AFFILIATE_COMMISSION"] },
   { id: "other", label: "Autres bonus", types: ["AWARD", "ADJUSTMENT"] },
@@ -112,6 +113,14 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
             . Exemple : {rules.packages.index.name} → {rules.packages.ring.name}, {rules.packages.ring.pv - rules.packages.index.pv} PV
             de différence × {rules.pvValue} × {formatBps(rules.packages.ring.upgradeBps)} ={" "}
             {formatFcfa(applyBps((rules.packages.ring.pv - rules.packages.index.pv) * rules.pvValue, rules.packages.ring.upgradeBps))}.
+          </p>
+        ) : tab.id === "mutual" ? (
+          <p className={ui.pageSub} style={{ margin: 0 }}>
+            Amour &amp; travail d&apos;équipe : chaque fois que votre parrain est crédité d&apos;un bonus du plan
+            (parrainage, binaire, correspondance, générationnel, upgrade), vous recevez{" "}
+            <strong>{formatBps(pkg.mutualSupportBps)}</strong> de ce bonus avec votre pack {pkg.name}. Rien n&apos;est
+            retiré à votre parrain. Exemple : votre parrain reçoit {formatFcfa(100_000)}, vous recevez{" "}
+            {formatFcfa(applyBps(100_000, pkg.mutualSupportBps))}.
           </p>
         ) : tab.id === "matching" ? (
           <p className={ui.pageSub} style={{ margin: 0 }}>

@@ -16,6 +16,7 @@ const PKG_FIELDS = [
   ["binaryBps", "Binaire (pb)"],
   ["maxPairsPerDay", "Paires/jour max"],
   ["upgradeBps", "Upgrade (pb)"],
+  ["mutualSupportBps", "Entraide (pb)"],
   ["discountBps", "Remise (pb)"],
 ] as const;
 

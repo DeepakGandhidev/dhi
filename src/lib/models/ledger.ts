@@ -134,6 +134,7 @@ export const BONUS_TYPES = [
   "MATCHING",
   "GENERATIONAL_PURCHASE",
   "UPGRADE",
+  "MUTUAL_SUPPORT",
   "BINARY",
   "FAST_CUMULATION",
   "AFFILIATE_COMMISSION",
@@ -158,7 +159,7 @@ export interface BonusEntryDoc {
   pv: number; // the volume the bonus was computed on
   rateBps: number;
   status: BonusStatus;
-  sourceType: "member" | "order" | "binary_match" | "milestone" | "admin";
+  sourceType: "member" | "order" | "binary_match" | "milestone" | "admin" | "bonus";
   sourceId: string;
   fromMember?: string | null;
   generation?: number | null;
@@ -181,7 +182,7 @@ const BonusEntrySchema = new Schema<BonusEntryDoc>(
     status: { type: String, enum: BONUS_STATUSES, required: true },
     sourceType: {
       type: String,
-      enum: ["member", "order", "binary_match", "milestone", "admin"],
+      enum: ["member", "order", "binary_match", "milestone", "admin", "bonus"],
       required: true,
     },
     sourceId: { type: String, required: true },

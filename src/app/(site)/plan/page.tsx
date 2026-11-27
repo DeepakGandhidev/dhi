@@ -40,6 +40,7 @@ const SECTIONS = [
   { id: "autoship", label: "Auto Ship" },
   { id: "upgrade", label: "Upgrade bonus" },
   { id: "fastshop", label: "Fast Shop" },
+  { id: "mutual", label: "Mutual Support" },
   { id: "star", label: "Star bonus" },
   { id: "fast", label: "Fast Cumulative" },
   { id: "discount", label: "Your discount" },
@@ -330,6 +331,35 @@ export default function PlanPage() {
               keeps the whole network buying at the end of every month.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Mutual Support */}
+      <section className="section section--tight" id="mutual">
+        <div className="shell">
+          <div className={styles.head}>
+            <h2 className={styles.h2}>The Mutual Support Bonus — love &amp; teamwork</h2>
+            <p className="lede">
+              Together, we go further. Every time your sponsor is credited a bonus from the plan — sponsorship,
+              binary, matching, generational purchase or upgrade — you earn a share of it, set by your own pack.
+              Nothing is taken from your sponsor.
+            </p>
+          </div>
+          <div className={styles.discountGrid}>
+            {PACKAGES.map((p) => (
+              <div className={styles.discountCell} key={p.id}>
+                <span className={`${styles.discountPct} num`}>{formatPct(p.mutualSupport)}</span>
+                <span className={styles.discountName}>{p.name}</span>
+                <span className={styles.discountNote}>of your sponsor&apos;s bonuses</span>
+              </div>
+            ))}
+          </div>
+          <p style={{ marginTop: 26, fontSize: "var(--t-s)", color: "var(--text-muted)", maxWidth: "62ch" }}>
+            Worked through: your sponsor is credited a binary bonus of{" "}
+            <span className="num">{formatFcfa(100_000)}</span>. On {PACKAGE_BY_ID.middle.name} you earn{" "}
+            {formatPct(PACKAGE_BY_ID.middle.mutualSupport)}:{" "}
+            <span className="num">{formatFcfa(100_000 * PACKAGE_BY_ID.middle.mutualSupport)}</span>.
+          </p>
         </div>
       </section>
 
