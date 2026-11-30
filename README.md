@@ -264,6 +264,9 @@ Stockist Centres are where members collect what they buy online.
   the centre and its back office open by themselves. The same order renews the
   capital of an existing centre. The office can also open a centre paid
   outside the site (admin → Stockistes), renew it or suspend it.
+- The office records the products DHI allocates to each centre (admin →
+  Stockistes → Allouer, at catalogue price). Stock = allocated − handed over;
+  a stockist can only hand over what they hold.
 - Paid marketplace orders (confirmed or in preparation) stay linked to the
   buyer's username. At the centre, the stockist enters it and sees purchased /
   collected / still to collect per product, and validates what is handed over.
@@ -272,9 +275,10 @@ Stockist Centres are where members collect what they buy online.
   stockist, centre, member, lines with their order, PV, commission, date/time.
 - Commission: the level rate (5–14%) on the PV handed over × the PV value,
   credited immediately as a STOCKIST bonus (no Mutual Support).
-- Renewal: Team / City / Region renew once commissions reach 100 / 150 / 200%
-  of their capital; past it, hand-overs still work but earn nothing until the
-  capital is renewed. Country and Sub-region are unlimited.
+- Contract: Team / City / Region end once the products moved (catalogue value
+  of hand-overs since the cycle began) reach 100 / 150 / 200% of capital; no
+  hand-over may cross it until the capital is renewed. Country and Sub-region
+  are unlimited.
 - Members see their balance, collection history and the list of centres on
   `/dashboard/commandes`. An order with collected units cannot be cancelled or
   refunded until it is delivered.

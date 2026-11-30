@@ -51,7 +51,7 @@ export default function StockistPage() {
                     <td style={cell}>{l.category}</td>
                     <td style={num} className="num">{formatFcfa(l.investment)}</td>
                     <td style={num} className="num">{Math.round(l.rate * 1000) / 10}%</td>
-                    <td style={cell}>{l.renewal === null ? "Unlimited" : `At ${l.renewal * 100}% of capital in commissions`}</td>
+                    <td style={cell}>{l.renewal === null ? "Unlimited" : `After ${l.renewal * 100}% of capital moved`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -66,7 +66,7 @@ export default function StockistPage() {
             <h2 style={{ fontSize: "var(--t-l)", marginBottom: "0.4em" }}>Your Stockist Back Office</h2>
             <p>
               Buy a plan from your member area; as soon as DHI confirms the payment, your Stockist Back Office
-              opens on your account.
+              opens on your account, and the products DHI allocates to you are recorded in it.
             </p>
             <p>
               Members buy online with their own username, and their products stay linked to it. When one comes
@@ -82,9 +82,9 @@ export default function StockistPage() {
           <div>
             <h2 style={{ fontSize: "var(--t-l)", marginBottom: "0.4em" }}>Capital renewal</h2>
             <p>
-              Discovery, Essential and Primo Shop renew their capital once their commissions reach 100%, 150%
-              and 200% of it; you keep serving members, and the commission starts again with the new cycle.
-              Super Shop and Wholesaler Shop are unlimited.
+              Your contract runs until you have moved products worth 100% of your capital (Discovery), 150%
+              (Essential) or 200% (Primo Shop); it is then renewed to open a new cycle. Super Shop and
+              Wholesaler Shop are unlimited.
             </p>
           </div>
         </div>

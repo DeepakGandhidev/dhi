@@ -49,7 +49,7 @@ export default async function StockistPage() {
                     <td>{l.categoryFr}</td>
                     <td className={ui.num}>{formatFcfa(l.investment)}</td>
                     <td className={ui.num}>{Math.round(l.rate * 1000) / 10} %</td>
-                    <td>{l.renewal === null ? "Illimité" : `À ${l.renewal * 100} % du capital en commissions`}</td>
+                    <td>{l.renewal === null ? "Illimité" : `Après ${l.renewal * 100} % du capital écoulé`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -63,10 +63,11 @@ export default async function StockistPage() {
           <section className={ui.card}>
             <h2 className={ui.sectionTitle}>Comment ça marche</h2>
             <ol className={ui.pageSub} style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
-              <li>Vous achetez un plan ; dès le paiement confirmé, votre back office stockiste s&apos;ouvre ici.</li>
+              <li>Vous achetez un plan ; dès le paiement confirmé, votre back office stockiste s&apos;ouvre ici et DHI y enregistre les produits qui vous sont alloués.</li>
               <li>Un membre achète ses produits en ligne avec son nom d&apos;utilisateur.</li>
               <li>Il vient à votre centre : vous saisissez son nom d&apos;utilisateur et voyez ce qu&apos;il a acheté, déjà retiré et peut encore retirer.</li>
-              <li>Vous validez les produits remis ; son solde se met à jour et vous touchez votre pourcentage sur leur PV.</li>
+              <li>Vous validez les produits remis depuis votre stock ; son solde se met à jour et vous touchez votre pourcentage sur leur PV.</li>
+              <li>Quand vous avez écoulé l&apos;équivalent de votre capital (150 % en Ville, 200 % en Région), le contrat se renouvelle.</li>
             </ol>
             <p className={ui.pageSub} style={{ marginBottom: 0 }}>
               <Link href="/stockist">Voir le plan stockiste complet</Link>
@@ -99,8 +100,8 @@ export default async function StockistPage() {
       <PendingNotice pending={pending} />
       {cycle.renewalDue ? (
         <Notice tone="gold">
-          Seuil de renouvellement atteint : vous pouvez toujours remettre les produits aux membres, mais la commission reprend
-          après le renouvellement de votre capital.
+          Contrat terminé : vous avez écoulé {formatFcfa(cycle.limit ?? 0)} de produits. Renouvelez votre capital ci-dessous
+          pour continuer à servir les membres.
         </Notice>
       ) : null}
 
@@ -108,12 +109,12 @@ export default async function StockistPage() {
         <StatCard icon="gift" label="Commissions stockiste" value={formatFcfa(totals.commission)} hint={`${formatFcfa(cycle.earned)} sur ce cycle`} tone="green" />
         <StatCard icon="box" label="Produits remis" value={formatNumber(totals.units)} hint={`${formatNumber(totals.pv)} PV`} tone="blue" />
         <StatCard icon="users" label="Membres servis" value={formatNumber(totals.members)} hint={`${formatNumber(totals.collections)} retrait${totals.collections > 1 ? "s" : ""}`} tone="navy" />
-        <StatCard icon="refresh" label="Renouvellements" value={formatNumber(account.renewals)} hint={`Cycle depuis le ${formatDate(account.cycleStart)}`} tone="gold" />
+        <StatCard icon="layers" label="Valeur du stock" value={formatFcfa(o.stockValue)} hint={`${formatNumber(o.stock.reduce((n, h) => n + Math.max(0, h.qty), 0))} articles en stock`} tone="gold" />
       </div>
 
       <section className={ui.card}>
         <h2 className={ui.sectionTitle}>Retrait de produits</h2>
-        <StockistDesk rateBps={o.rateBps} pvValue={rules.pvValue} disabled={!active} />
+        <StockistDesk rateBps={o.rateBps} pvValue={rules.pvValue} disabled={!active || cycle.renewalDue} />
       </section>
 
       <div className={ui.grid2}>
@@ -128,24 +129,26 @@ export default async function StockistPage() {
             <dd>{formatBps(o.rateBps)} du PV</dd>
             <dt>Ouvert le</dt>
             <dd>{formatDate(account.createdAt)}</dd>
+            <dt>Cycle en cours depuis</dt>
+            <dd>{formatDate(account.cycleStart)}{account.renewals ? ` · ${account.renewals} renouvellement${account.renewals > 1 ? "s" : ""}` : ""}</dd>
           </dl>
           <div style={{ marginTop: 14 }}>
             {cycle.limit === null ? (
               <p className={ui.pageSub} style={{ margin: 0 }}>
-                Plan {level.categoryFr} : illimité, sans renouvellement. {formatFcfa(cycle.earned)} de commissions sur ce cycle.
+                Plan {level.categoryFr} : illimité, sans renouvellement. {formatFcfa(cycle.moved)} de produits écoulés.
               </p>
             ) : (
               <>
                 <ProgressBar
-                  label={`Renouvellement à ${(level.renewal ?? 0) * 100} % du capital`}
-                  value={`${formatFcfa(cycle.earned)} / ${formatFcfa(cycle.limit)}`}
-                  ratio={cycle.limit ? cycle.earned / cycle.limit : 1}
+                  label={`Produits écoulés · contrat à ${(level.renewal ?? 0) * 100} % du capital`}
+                  value={`${formatFcfa(cycle.moved)} / ${formatFcfa(cycle.limit)}`}
+                  ratio={cycle.limit ? cycle.moved / cycle.limit : 1}
                   tone={cycle.renewalDue ? "gold" : "green"}
                 />
                 <p className={ui.pageSub} style={{ margin: 0 }}>
                   {cycle.renewalDue
-                    ? "Seuil atteint : renouvelez votre capital."
-                    : `Encore ${formatFcfa(cycle.remaining ?? 0)} de commissions avant le renouvellement.`}
+                    ? "Contrat terminé : renouvelez votre capital."
+                    : `Encore ${formatFcfa(cycle.remaining ?? 0)} de produits à écouler avant le renouvellement.`}
                 </p>
               </>
             )}
@@ -161,13 +164,59 @@ export default async function StockistPage() {
         </section>
       </div>
 
+      <div className={ui.grid2}>
+        <section className={ui.card}>
+          <h2 className={ui.sectionTitle}>Mon stock</h2>
+          {o.stock.length ? (
+            <div className={ui.tableWrap}>
+              <table className={ui.table}>
+                <thead><tr><th>Produit</th><th className={ui.num}>Alloués</th><th className={ui.num}>Remis</th><th className={ui.num}>En stock</th></tr></thead>
+                <tbody>
+                  {o.stock.map((h) => (
+                    <tr key={h.slug}>
+                      <td>{h.name}</td>
+                      <td className={ui.num}>{formatNumber(h.allocated)}</td>
+                      <td className={ui.num}>{formatNumber(h.handedOver)}</td>
+                      <td className={ui.num}><strong>{formatNumber(Math.max(0, h.qty))}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState icon="box">DHI n&apos;a pas encore enregistré de produits alloués à votre centre.</EmptyState>
+          )}
+        </section>
+        <section className={ui.card}>
+          <h2 className={ui.sectionTitle}>Produits alloués par DHI</h2>
+          {o.allocations.length ? (
+            <div className={ui.list}>
+              {o.allocations.map((a) => (
+                <div key={a._id} className={ui.row}>
+                  <div>
+                    <div className={ui.rowTitle}>{a.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</div>
+                    <div className={ui.rowMeta}>
+                      <span>{formatDateTime(a.createdAt)}</span>
+                      {a.note ? <span>{a.note}</span> : null}
+                    </div>
+                  </div>
+                  <div className={ui.rowAmount}>{formatFcfa(a.value)}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon="truck">Aucune allocation pour l&apos;instant.</EmptyState>
+          )}
+        </section>
+      </div>
+
       <section className={ui.card}>
         <h2 className={ui.sectionTitle}>Historique des retraits</h2>
         {o.history.length ? (
           <div className={ui.tableWrap}>
             <table className={ui.table}>
               <thead>
-                <tr><th>Date et heure</th><th>Membre</th><th>Produits remis</th><th className={ui.num}>PV</th><th className={ui.num}>Commission</th></tr>
+                <tr><th>Date et heure</th><th>Membre</th><th>Produits remis</th><th className={ui.num}>Valeur</th><th className={ui.num}>PV</th><th className={ui.num}>Commission</th></tr>
               </thead>
               <tbody>
                 {o.history.map((c) => (
@@ -175,6 +224,7 @@ export default async function StockistPage() {
                     <td>{formatDateTime(c.createdAt)}</td>
                     <td>{c.memberName}<br /><span className="num">{c.member}</span></td>
                     <td>{c.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</td>
+                    <td className={ui.num}>{formatFcfa(c.value)}</td>
                     <td className={ui.num}>{formatNumber(c.pv)}</td>
                     <td className={ui.num}>{formatFcfa(c.commission)}</td>
                   </tr>

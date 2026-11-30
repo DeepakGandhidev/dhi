@@ -56,6 +56,8 @@ export type CollectionLine = {
   name: string;
   qty: number;
   pv: number;
+  /** Catalogue price per unit, for the volume moved. */
+  unitPrice: number;
 };
 
 export interface CollectionDoc {
@@ -68,6 +70,8 @@ export interface CollectionDoc {
   memberName: string;
   lines: CollectionLine[];
   pv: number;
+  /** Catalogue value of the products handed over, in FCFA. */
+  value: number;
   /** Stockist commission on this collection, in FCFA. */
   commission: number;
   rateBps: number;
@@ -84,6 +88,7 @@ const CollectionLineSchema = new Schema<CollectionLine>(
     name: { type: String, required: true },
     qty: { type: Number, required: true, min: 1, validate: Number.isInteger },
     pv: { type: Number, required: true, min: 0 },
+    unitPrice: { type: Number, default: 0, min: 0 },
   },
   { _id: false }
 );
@@ -96,6 +101,7 @@ const CollectionSchema = new Schema<CollectionDoc>(
     memberName: { type: String, default: "" },
     lines: { type: [CollectionLineSchema], required: true },
     pv: { type: Number, required: true, min: 0 },
+    value: { type: Number, default: 0, min: 0 },
     commission: { type: Number, required: true, min: 0, validate: Number.isInteger },
     rateBps: { type: Number, required: true },
     bonusId: { type: String, default: null },
@@ -109,3 +115,50 @@ CollectionSchema.index({ member: 1, createdAt: -1 });
 export const Collection =
   (models.Collection as mongoose.Model<CollectionDoc>) ||
   model<CollectionDoc>("Collection", CollectionSchema);
+
+/* ---- Allocations ------------------------------------------------------- */
+
+/**
+ * Products DHI allocates to a stockist against their capital, recorded by the
+ * office. The stockist's stock is what was allocated minus what they handed
+ * over to members.
+ */
+export type AllocationLine = { slug: string; name: string; qty: number; unitPrice: number };
+
+export interface StockAllocationDoc {
+  _id: mongoose.Types.ObjectId;
+  member: string;
+  lines: AllocationLine[];
+  value: number;
+  note?: string;
+  createdBy: string;
+  createdAt: Date;
+}
+
+const StockAllocationSchema = new Schema<StockAllocationDoc>(
+  {
+    member: { type: String, required: true, index: true },
+    lines: {
+      type: [
+        new Schema<AllocationLine>(
+          {
+            slug: { type: String, required: true },
+            name: { type: String, required: true },
+            qty: { type: Number, required: true, min: 1, validate: Number.isInteger },
+            unitPrice: { type: Number, required: true, min: 0 },
+          },
+          { _id: false }
+        ),
+      ],
+      required: true,
+    },
+    value: { type: Number, required: true, min: 0 },
+    note: { type: String, maxlength: 300 },
+    createdBy: { type: String, required: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+export const StockAllocation =
+  (models.StockAllocation as mongoose.Model<StockAllocationDoc>) ||
+  model<StockAllocationDoc>("StockAllocation", StockAllocationSchema);

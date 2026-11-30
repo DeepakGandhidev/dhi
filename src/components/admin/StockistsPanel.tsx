@@ -16,11 +16,13 @@ type Account = {
   city: string;
   status: "active" | "suspended";
   renewals: number;
-  cycle: { earned: number; limit: number | null; renewalDue: boolean };
+  cycle: { moved: number; earned: number; limit: number | null; renewalDue: boolean };
+  stockValue: number;
   collections: number;
   pv: number;
   commission: number;
 };
+type Product = { slug: string; name: string; price: number; status: string };
 type Row = {
   _id: string;
   stockist: string;
@@ -42,6 +44,11 @@ export function StockistsPanel({ onInspect }: { onInspect: (code: string) => voi
   const { data, error, loading, reload } = useAdminData<{ accounts: Account[]; recent: Row[] }>("/api/admin/stockists");
   const [msg, setMsg] = useState<{ tone: "green" | "red"; text: string } | null>(null);
   const [open, setOpen] = useState({ member: "", capital: "", center: "", city: "" });
+  const products = useAdminData<{ items: Product[] }>("/api/admin/products");
+  const [alloc, setAlloc] = useState<{ member: string; center: string; qty: Record<string, number>; note: string } | null>(null);
+  const allocValue = alloc
+    ? Object.entries(alloc.qty).reduce((n, [slug, q]) => n + q * (products.data?.items.find((p) => p.slug === slug)?.price ?? 0), 0)
+    : 0;
 
   async function act(body: Record<string, unknown>, ok: string) {
     setMsg(null);
@@ -64,7 +71,7 @@ export function StockistsPanel({ onInspect }: { onInspect: (code: string) => voi
       {msg || error ? <Notice tone={msg?.tone ?? "red"}>{msg?.text ?? error}</Notice> : null}
       <Notice>
         Un plan acheté sur le site apparaît dans Commandes. Dès que vous confirmez son paiement, le Centre Stockiste et
-        son back office s&apos;ouvrent automatiquement.
+        son back office s&apos;ouvrent automatiquement ; enregistrez ensuite ici les produits alloués (bouton « Allouer »).
       </Notice>
 
       <section className={ui.card}>
@@ -81,7 +88,8 @@ export function StockistsPanel({ onInspect }: { onInspect: (code: string) => voi
                   <th>Centre</th>
                   <th>Plan</th>
                   <th className={ui.num}>Capital</th>
-                  <th>Commissions (cycle / seuil)</th>
+                  <th className={ui.num}>Stock</th>
+                  <th>Écoulé (cycle / contrat)</th>
                   <th className={ui.num}>Retraits</th>
                   <th />
                 </tr>
@@ -98,9 +106,10 @@ export function StockistsPanel({ onInspect }: { onInspect: (code: string) => voi
                     </td>
                     <td>{STOCKIST_BY_ID[a.level].nameFr} · {STOCKIST_BY_ID[a.level].categoryFr}</td>
                     <td className={ui.num}>{formatFcfa(a.capital)}</td>
+                    <td className={ui.num}>{formatFcfa(a.stockValue)}</td>
                     <td>
-                      {formatFcfa(a.cycle.earned)} / {a.cycle.limit === null ? "illimité" : formatFcfa(a.cycle.limit)}
-                      {a.cycle.renewalDue ? <><br /><strong>Renouvellement dû</strong></> : null}
+                      {formatFcfa(a.cycle.moved)} / {a.cycle.limit === null ? "illimité" : formatFcfa(a.cycle.limit)}
+                      {a.cycle.renewalDue ? <><br /><strong>Contrat terminé</strong></> : null}
                     </td>
                     <td className={ui.num}>
                       {formatNumber(a.collections)}
@@ -108,6 +117,9 @@ export function StockistsPanel({ onInspect }: { onInspect: (code: string) => voi
                       <small>{formatFcfa(a.commission)}</small>
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
+                      <button className={`${ui.btn} ${ui.btnSmall} ${ui.btnNavy}`} onClick={() => setAlloc({ member: a.member, center: a.center, qty: {}, note: "" })}>
+                        Allouer
+                      </button>{" "}
                       <button
                         className={`${ui.btn} ${ui.btnSmall}`}
                         onClick={() => {
@@ -137,6 +149,45 @@ export function StockistsPanel({ onInspect }: { onInspect: (code: string) => voi
           </div>
         )}
       </section>
+
+      {alloc ? (
+        <section className={ui.card}>
+          <h2 className={ui.sectionTitle}>Produits alloués à {alloc.center} ({alloc.member})</h2>
+          <form
+            className={ui.formGrid}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const lines = Object.entries(alloc.qty).filter(([, q]) => q > 0).map(([slug, qty]) => ({ slug, qty }));
+              if (await act({ action: "allocate", member: alloc.member, lines, note: alloc.note }, "Allocation enregistrée dans le back office du stockiste.")) setAlloc(null);
+            }}
+          >
+            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))" }}>
+              {(products.data?.items ?? []).filter((p) => p.status === "active").map((p) => (
+                <label key={p.slug} className={ui.field}>
+                  <span>{p.name} <small>({formatFcfa(p.price)})</small></span>
+                  <input
+                    className={ui.input}
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={alloc.qty[p.slug] ?? ""}
+                    onChange={(e) => setAlloc({ ...alloc, qty: { ...alloc.qty, [p.slug]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })}
+                  />
+                </label>
+              ))}
+            </div>
+            <label className={ui.field}>
+              <span>Note (bon de livraison…)</span>
+              <input className={ui.input} value={alloc.note} onChange={(e) => setAlloc({ ...alloc, note: e.target.value })} maxLength={300} />
+            </label>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <button className={`${ui.btn} ${ui.btnNavy}`} disabled={allocValue === 0}>Enregistrer l&apos;allocation</button>
+              <button type="button" className={`${ui.btn} ${ui.btnGhost}`} onClick={() => setAlloc(null)}>Annuler</button>
+              <span className={ui.rowMeta}>Valeur : {formatFcfa(allocValue)}</span>
+            </div>
+          </form>
+        </section>
+      ) : null}
 
       <section className={ui.card}>
         <h2 className={ui.sectionTitle}>Derniers retraits</h2>

@@ -6,7 +6,7 @@ import { formatDateTime, formatFcfa, formatNumber } from "@/lib/format";
 import { Icon } from "./Icon";
 import { EmptyState, Notice, ui } from "./ui";
 
-type Product = { slug: string; name: string; purchased: number; collected: number; remaining: number; pvUnit: number };
+type Product = { slug: string; name: string; purchased: number; collected: number; remaining: number; pvUnit: number; inStock: number };
 type Lookup = {
   member: { memberCode: string; fullName: string; phone: string; status: string };
   products: Product[];
@@ -118,7 +118,8 @@ export function StockistDesk({ rateBps, pvValue, disabled }: { rateBps: number; 
                     <th>Produit</th>
                     <th className={ui.num}>Achetés</th>
                     <th className={ui.num}>Déjà retirés</th>
-                    <th className={ui.num}>Disponibles</th>
+                    <th className={ui.num}>À retirer</th>
+                    <th className={ui.num}>Votre stock</th>
                     <th className={ui.num}>À remettre</th>
                   </tr>
                 </thead>
@@ -129,19 +130,20 @@ export function StockistDesk({ rateBps, pvValue, disabled }: { rateBps: number; 
                       <td className={ui.num}>{formatNumber(p.purchased)}</td>
                       <td className={ui.num}>{formatNumber(p.collected)}</td>
                       <td className={ui.num}><strong>{formatNumber(p.remaining)}</strong></td>
+                      <td className={ui.num}>{formatNumber(p.inStock)}</td>
                       <td className={ui.num}>
                         <input
                           className={ui.input}
                           style={{ width: 80, textAlign: "right" }}
                           type="number"
                           min={0}
-                          max={p.remaining}
+                          max={Math.min(p.remaining, p.inStock)}
                           step={1}
-                          disabled={p.remaining === 0 || disabled}
+                          disabled={Math.min(p.remaining, p.inStock) === 0 || disabled}
                           value={qty[p.slug] ?? ""}
                           aria-label={`Quantité de ${p.name} remise`}
                           onChange={(e) =>
-                            setQty({ ...qty, [p.slug]: Math.min(p.remaining, Math.max(0, Math.floor(Number(e.target.value) || 0))) })
+                            setQty({ ...qty, [p.slug]: Math.min(p.remaining, p.inStock, Math.max(0, Math.floor(Number(e.target.value) || 0))) })
                           }
                         />
                       </td>

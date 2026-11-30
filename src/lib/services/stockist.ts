@@ -3,7 +3,10 @@ import {
   Collection,
   Member,
   Order,
+  Product,
+  StockAllocation,
   Stockist,
+  type AllocationLine,
   type CollectionLine,
   type MemberDoc,
   type OrderDoc,
@@ -21,18 +24,20 @@ import { recordBonus } from "./wallet";
 /**
  * Stockist Centres.
  *
- *   Member buys online → products linked to their account →
- *   collects at a Stockist Centre → stockist validates → commission
+ *   Plan bought → products allocated to the stockist → member buys online →
+ *   collects at the centre → stockist validates → commission on the PV
  *
  * A member buys a Stockist Plan like any other order; once the office
  * confirms the payment, their Stockist Centre and its back office open on
- * their account. When a member comes to collect, the stockist enters their
- * username, sees what they bought, already collected and can still collect,
- * and validates what they hand over. Each validation earns the level's rate
- * on the PV of the products handed over.
+ * their account, and the office records the products DHI allocates to them.
+ * When a member comes to collect, the stockist enters their username, sees
+ * what they bought, already collected and can still collect, and validates
+ * what they hand over, from their own stock. Each validation earns the
+ * level's rate on the PV of the products handed over.
  *
- * Team, City and Region renew their capital once their commissions reach
- * 100 / 150 / 200 % of it; Country and Sub-region are unlimited.
+ * The contract runs until the stockist has moved products worth 100 / 150 /
+ * 200 % of their capital (Team, City, Region); then it must be renewed.
+ * Country and Sub-region are unlimited.
  */
 
 /** Level for an investment amount: the highest level it reaches. */
@@ -42,24 +47,54 @@ export function levelFor(capital: number): StockistLevelId | null {
   return found;
 }
 
-/** Commission a cycle may earn before the capital is renewed; null = unlimited. */
+/** Value of products a cycle may move before renewal; null = unlimited. */
 function ceiling(level: StockistLevelId, capital: number) {
   const r = STOCKIST_BY_ID[level].renewal;
   return r === null ? null : Math.round(capital * r);
 }
 
-async function cycleEarned(stockist: string, since: Date, session?: ClientSession) {
-  const rows = await Collection.aggregate<{ v: number }>([
+/** Products moved (catalogue value) and commission earned since the cycle began. */
+async function cycleTotals(stockist: string, since: Date, session?: ClientSession) {
+  const rows = await Collection.aggregate<{ moved: number; earned: number }>([
     { $match: { stockist, createdAt: { $gte: since } } },
-    { $group: { _id: null, v: { $sum: "$commission" } } },
+    { $group: { _id: null, moved: { $sum: "$value" }, earned: { $sum: "$commission" } } },
   ]).session(session ?? null);
-  return rows[0]?.v ?? 0;
+  return { moved: rows[0]?.moved ?? 0, earned: rows[0]?.earned ?? 0 };
 }
 
-function cycleOf(acc: Pick<StockistDoc, "level" | "capital">, earned: number) {
+function cycleOf(acc: Pick<StockistDoc, "level" | "capital">, t: { moved: number; earned: number }) {
   const limit = ceiling(acc.level, acc.capital);
-  const remaining = limit === null ? null : Math.max(0, limit - earned);
-  return { earned, limit, remaining, renewalDue: remaining === 0 };
+  const remaining = limit === null ? null : Math.max(0, limit - t.moved);
+  return { moved: t.moved, earned: t.earned, limit, remaining, renewalDue: remaining === 0 };
+}
+
+export type StockLine = { slug: string; name: string; allocated: number; handedOver: number; qty: number; unitPrice: number };
+
+/** The stockist's stock: products allocated minus products handed over. */
+async function stockOf(stockist: string, session?: ClientSession): Promise<StockLine[]> {
+  const [allocs, outs] = await Promise.all([
+    StockAllocation.find({ member: stockist }).session(session ?? null).lean(),
+    Collection.aggregate<{ _id: string; qty: number }>([
+      { $match: { stockist } },
+      { $unwind: "$lines" },
+      { $group: { _id: "$lines.slug", qty: { $sum: "$lines.qty" } } },
+    ]).session(session ?? null),
+  ]);
+  const map = new Map<string, StockLine>();
+  for (const a of allocs) {
+    for (const l of a.lines) {
+      const h = map.get(l.slug) ?? { slug: l.slug, name: l.name, allocated: 0, handedOver: 0, qty: 0, unitPrice: l.unitPrice };
+      h.allocated += l.qty;
+      h.unitPrice = l.unitPrice;
+      map.set(l.slug, h);
+    }
+  }
+  for (const o of outs) {
+    const h = map.get(o._id);
+    if (h) h.handedOver += o.qty;
+  }
+  for (const h of map.values()) h.qty = h.allocated - h.handedOver;
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const cleanText = (v: string, max: number) => v.replace(/\s+/g, " ").trim().slice(0, max);
@@ -116,6 +151,7 @@ function serialiseCollection(c: {
   memberName: string;
   lines: CollectionLine[];
   pv: number;
+  value?: number;
   commission: number;
   createdAt: Date;
 }) {
@@ -127,6 +163,7 @@ function serialiseCollection(c: {
     memberName: c.memberName,
     lines: c.lines.map((l) => ({ slug: l.slug, name: l.name, qty: l.qty, orderNumber: l.orderNumber })),
     pv: c.pv,
+    value: c.value ?? 0,
     commission: c.commission,
     createdAt: new Date(c.createdAt).toISOString(),
   };
@@ -187,10 +224,10 @@ export async function lookupMember(stockist: string, q: string) {
   await activeAccount(stockist);
   const m = await findMember(q);
   if (!m) throw new BusinessError("Aucun membre avec ce nom d'utilisateur.", 404);
-  const { products, history } = await memberCollections(m.memberCode);
+  const [{ products, history }, stock] = await Promise.all([memberCollections(m.memberCode), stockOf(stockist)]);
   return {
     member: { memberCode: m.memberCode, fullName: m.fullName, phone: m.phone, status: m.status },
-    products,
+    products: products.map((p) => ({ ...p, inStock: Math.max(0, stock.find((h) => h.slug === p.slug)?.qty ?? 0) })),
     history: history.slice(0, 10),
   };
 }
@@ -225,6 +262,15 @@ export async function validateCollection(stockist: string, memberQ: string, line
       }
     }
 
+    const stock = await stockOf(stockist, session);
+    for (const [slug, qty] of want) {
+      const h = stock.find((x) => x.slug === slug);
+      if (!h || h.qty < qty) {
+        const name = available.find((x) => x.slug === slug)?.name ?? slug;
+        throw new BusinessError(`${name} : ${Math.max(0, h?.qty ?? 0)} en stock dans votre centre, pas ${qty}. Demandez une allocation à DHI.`);
+      }
+    }
+
     // Allocate to the oldest orders first.
     const out: CollectionLine[] = [];
     for (const o of orders) {
@@ -243,6 +289,7 @@ export async function validateCollection(stockist: string, memberQ: string, line
           name: i.name,
           qty: take,
           pv: i.qty > 0 ? Math.round((i.pv / i.qty) * take * 100) / 100 : 0,
+          unitPrice: i.unitPrice,
         });
         return { ...i, collected: (i.collected ?? 0) + take };
       });
@@ -264,9 +311,16 @@ export async function validateCollection(stockist: string, memberQ: string, line
     const rules = await getRules(session);
     const level = STOCKIST_BY_ID[acc.level];
     const rateBps = toBps(level.rate);
-    let commission = applyBps(Math.round(pv * rules.pvValue), rateBps);
-    const cycle = cycleOf(acc, await cycleEarned(stockist, acc.cycleStart, session));
-    if (cycle.remaining !== null) commission = Math.min(commission, cycle.remaining);
+    const commission = applyBps(Math.round(pv * rules.pvValue), rateBps);
+    const value = out.reduce((n, l) => n + l.qty * l.unitPrice, 0);
+    const cycle = cycleOf(acc, await cycleTotals(stockist, acc.cycleStart, session));
+    if (cycle.remaining !== null && value > cycle.remaining) {
+      throw new BusinessError(
+        cycle.remaining === 0
+          ? `Contrat terminé : vous avez écoulé ${formatFcfa(cycle.limit ?? 0)} de produits. Renouvelez votre capital pour continuer.`
+          : `Il reste ${formatFcfa(cycle.remaining)} de produits à écouler sur votre contrat ; cette remise vaut ${formatFcfa(value)}.`
+      );
+    }
 
     const [c] = await Collection.create(
       [
@@ -277,6 +331,7 @@ export async function validateCollection(stockist: string, memberQ: string, line
           memberName: m.fullName,
           lines: out,
           pv,
+          value,
           commission,
           rateBps,
           createdBy: stockist,
@@ -315,17 +370,17 @@ export async function validateCollection(stockist: string, memberQ: string, line
       `${summary}. Retrouvez ce qu'il vous reste à retirer dans vos commandes.`,
       "/dashboard/commandes"
     );
-    if (cycle.remaining !== null && cycle.remaining - commission <= 0) {
+    if (cycle.remaining !== null && cycle.remaining - value <= 0) {
       await notify(
         session,
         stockist,
         "payment_processed",
-        "Seuil de renouvellement atteint",
-        `Vos commissions ont atteint ${formatFcfa(cycle.limit ?? 0)} sur ce cycle. Renouvelez votre capital pour continuer à toucher la commission.`,
+        "Contrat stockiste terminé",
+        `Vous avez écoulé ${formatFcfa(cycle.limit ?? 0)} de produits, ${(STOCKIST_BY_ID[acc.level].renewal ?? 0) * 100} % de votre capital. Renouvelez-le pour continuer.`,
         "/dashboard/stockiste"
       );
     }
-    return { collection: serialiseCollection(c.toObject()), commission, pv };
+    return { collection: serialiseCollection(c.toObject()), commission, pv, value };
   });
 }
 
@@ -334,8 +389,8 @@ export async function stockistOverview(member: string) {
   const acc = await Stockist.findOne({ member }).lean();
   if (!acc) return null;
   const level = STOCKIST_BY_ID[acc.level];
-  const [earned, recent, totals] = await Promise.all([
-    cycleEarned(member, acc.cycleStart),
+  const [cycleT, recent, totals, stock, allocations] = await Promise.all([
+    cycleTotals(member, acc.cycleStart),
     Collection.find({ stockist: member }).sort({ createdAt: -1 }).limit(50).lean(),
     Collection.aggregate<{ n: number; pv: number; commission: number; units: number; members: string[] }>([
       { $match: { stockist: member } },
@@ -350,6 +405,8 @@ export async function stockistOverview(member: string) {
         },
       },
     ]),
+    stockOf(member),
+    StockAllocation.find({ member }).sort({ createdAt: -1 }).limit(20).lean(),
   ]);
   const t = totals[0];
   return {
@@ -367,7 +424,16 @@ export async function stockistOverview(member: string) {
     },
     level,
     rateBps: toBps(level.rate),
-    cycle: cycleOf(acc, earned),
+    cycle: cycleOf(acc, cycleT),
+    stock,
+    stockValue: stock.reduce((n, h) => n + Math.max(0, h.qty) * h.unitPrice, 0),
+    allocations: allocations.map((a) => ({
+      _id: String(a._id),
+      lines: a.lines.map((l) => ({ name: l.name, qty: l.qty })),
+      value: a.value,
+      note: a.note ?? "",
+      createdAt: new Date(a.createdAt).toISOString(),
+    })),
     totals: {
       collections: t?.n ?? 0,
       units: t?.units ?? 0,
@@ -498,6 +564,32 @@ export async function openStockist(
   return acc.toObject();
 }
 
+/** The office records products DHI allocates to a stockist, at catalogue price. */
+export async function allocateStock(member: string, lines: { slug: string; qty: number }[], note: string, by: string) {
+  if (!(await Stockist.exists({ member }))) throw new BusinessError("Ce membre n'a pas de Centre Stockiste.", 404);
+  const clean = lines.filter((l) => l.slug && Number.isInteger(l.qty) && l.qty > 0);
+  if (clean.length === 0) throw new BusinessError("Ajoutez au moins un produit avec une quantité.");
+  const products = await Product.find({ slug: { $in: clean.map((l) => l.slug) } })
+    .select("slug name price")
+    .lean<{ slug: string; name: string; price: number }[]>();
+  const priced: AllocationLine[] = clean.map((l) => {
+    const p = products.find((x) => x.slug === l.slug);
+    if (!p) throw new BusinessError(`Produit inconnu : ${l.slug}`);
+    return { slug: p.slug, name: p.name, qty: l.qty, unitPrice: p.price };
+  });
+  const value = priced.reduce((n, l) => n + l.qty * l.unitPrice, 0);
+  const a = await StockAllocation.create({ member, lines: priced, value, note: cleanText(note, 300), createdBy: by });
+  await notify(
+    null,
+    member,
+    "order_update",
+    "Produits alloués à votre centre",
+    `${priced.map((l) => `${l.qty} × ${l.name}`).join(", ")} (${formatFcfa(value)}) ajoutés à votre stock.`,
+    "/dashboard/stockiste"
+  );
+  return a.toObject();
+}
+
 export async function renewCapital(member: string, capital: number, by: string) {
   if (!Number.isInteger(capital) || capital <= 0) throw new BusinessError("Montant investi invalide.");
   const level = levelFor(capital);
@@ -540,7 +632,8 @@ export async function listStockists() {
           city: a.city,
           status: a.status,
           renewals: a.renewals,
-          cycle: cycleOf(a, await cycleEarned(a.member, a.cycleStart)),
+          cycle: cycleOf(a, await cycleTotals(a.member, a.cycleStart)),
+          stockValue: (await stockOf(a.member)).reduce((n, h) => n + Math.max(0, h.qty) * h.unitPrice, 0),
           collections: t?.n ?? 0,
           pv: Math.round((t?.pv ?? 0) * 100) / 100,
           commission: t?.commission ?? 0,
