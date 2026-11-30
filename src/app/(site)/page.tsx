@@ -170,66 +170,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Voices */}
-      <section className="section">
-        <div className="shell">
-          <div className={styles.head}>
-            <h2 className={styles.headTitle}>Built by people who sell, then teach</h2>
-            <p className="lede">
-              The members who last are the ones who train their first two properly. Your legs
-              only grow as fast as the people in them.
-            </p>
-          </div>
-
-          <div className={styles.voices}>
-            <div className={styles.voice}>
-              <Photo
-                src={IMAGES.memberOne.src}
-                alt={IMAGES.memberOne.alt}
-                width={420}
-                height={525}
-                className={styles.voicePhoto}
-                tone="warm"
-              />
-              <blockquote className={styles.voiceQuote}>
-                “I started on Booster with three products and sold them in a week. The second
-                month I understood that my weak leg was the whole job.”
-              </blockquote>
-              <span className={styles.voiceWho}>Premium member, Douala · two years with DHI</span>
-            </div>
-
-            <div className={styles.voice}>
-              <Photo
-                src={IMAGES.memberTwo.src}
-                alt={IMAGES.memberTwo.alt}
-                width={420}
-                height={525}
-                className={styles.voicePhoto}
-                tone="indigo"
-              />
-              <blockquote className={styles.voiceQuote}>
-                “Infinity was a serious decision. Sixty-four products is a shop. But with every
-                rate at its ceiling, it paid for itself before the stock ran out.”
-              </blockquote>
-              <span className={styles.voiceWho}>Infinity member, Yaoundé · Sapphire award</span>
-            </div>
-
-            <div className={`${styles.voice} ${styles.voiceWide}`}>
-              <Photo
-                src={IMAGES.training.src}
-                alt={IMAGES.training.alt}
-                width={1100}
-                height={480}
-                className={styles.trainingShot}
-              />
-              <span className={styles.voiceWho}>
-                Weekly leg-planning session — where members map who goes left and who goes right.
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Close */}
       <section className="section dark">
         <div className="shell">

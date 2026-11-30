@@ -240,8 +240,8 @@ All of these are single settings in `/admin` → Configuration or in [`plan.ts`]
 
 ## Before going live
 
-- Replace the remaining people photos and the two member quotes on the home page
-  with real DHI photography and real, attributable testimonials.
+- If DHI wants testimonials on the home page, add them with real members' photos
+  and names (the placeholder ones were removed).
 - Confirm the exact award-level conditions with
   the DHI office; the award requirements on `/awards` describe the network shape
   from the plan, not published payout figures.
