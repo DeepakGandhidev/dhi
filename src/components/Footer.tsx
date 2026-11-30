@@ -10,7 +10,7 @@ export function Footer() {
         <div className={styles.brandCol}>
           <Logo size={64} />
           <p className={styles.tagline}>
-            DHI International. Products you can sell, a plan you can count on a hand.
+            DHI International. Natural health products you can sell, and a plan you can count on.
           </p>
           <p className={styles.meta}>
             <span className="num">1 PV = {PV_VALUE} FCFA</span> ·{" "}

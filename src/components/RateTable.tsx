@@ -32,7 +32,7 @@ export function RateTable({ highlight }: { highlight?: string }) {
             {PACKAGES.map((p) => (
               <th key={p.id} scope="col" data-on={p.id === highlight} className={styles.pkgHead}>
                 <span className={styles.pkgName}>{p.name}</span>
-                <span className={styles.pkgFinger}>{p.finger}</span>
+                <span className={styles.pkgFinger}>{p.pv} PV</span>
               </th>
             ))}
           </tr>

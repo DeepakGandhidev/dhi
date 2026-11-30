@@ -3,7 +3,6 @@ import {
   AFFILIATE_BPS,
   AWARDS,
   BINARY_DEPTH,
-  FAST_CUMULATION,
   GENERATION_LIMIT,
   AUTOSHIP,
   FAST_SHOP,
@@ -76,7 +75,6 @@ export type Rules = {
   affiliateWindowDays: number;
   /** Repeat clicks by one visitor inside this window are not counted. */
   clickDedupeHours: number;
-  fastCumulation: { people: number; amount: number };
   awards: AwardThresholds[];
   /** Smallest withdrawal a member can request. */
   minPayout: number;
@@ -117,7 +115,6 @@ export function defaultRules(): Rules {
     affiliateBps: AFFILIATE_BPS,
     affiliateWindowDays: 30,
     clickDedupeHours: 24,
-    fastCumulation: { ...FAST_CUMULATION },
     awards: AWARDS.map((a) => ({
       id: a.id,
       minPackage: a.minPackage,
@@ -176,12 +173,6 @@ export function mergeRules(base: Rules, overrides: Record<string, unknown>): Rul
   if (o.fastShop) {
     if (o.fastShop.hours !== undefined) out.fastShop.hours = wholePositive(o.fastShop.hours, "Fast Shop hours");
     if (o.fastShop.extraBps !== undefined) out.fastShop.extraBps = assertBps(o.fastShop.extraBps);
-  }
-  if (o.fastCumulation) {
-    if (o.fastCumulation.people !== undefined)
-      out.fastCumulation.people = wholePositive(o.fastCumulation.people, "Fast Cumulation people");
-    if (o.fastCumulation.amount !== undefined)
-      out.fastCumulation.amount = wholePositive(o.fastCumulation.amount, "Fast Cumulation amount");
   }
   if (o.packages) {
     for (const [id, p] of Object.entries(o.packages)) {

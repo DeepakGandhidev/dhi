@@ -60,9 +60,6 @@ export function ConfigPanel() {
     if (r!.fastShop.hours !== d.fastShop.hours || r!.fastShop.extraBps !== d.fastShop.extraBps) {
       o.fastShop = { hours: r!.fastShop.hours, extraBps: r!.fastShop.extraBps };
     }
-    if (r!.fastCumulation.people !== d.fastCumulation.people || r!.fastCumulation.amount !== d.fastCumulation.amount) {
-      o.fastCumulation = { people: r!.fastCumulation.people, amount: r!.fastCumulation.amount };
-    }
     const pk: Record<string, Record<string, number>> = {};
     for (const id of PKGS) {
       for (const [f] of PKG_FIELDS) {
@@ -138,14 +135,6 @@ export function ConfigPanel() {
           <label className={ui.field}>
             <span>Fast Shop : durée (heures)</span>
             {input(r.fastShop.hours, (n) => set({ fastShop: { ...r.fastShop, hours: n } }), r.fastShop.hours !== d.fastShop.hours)}
-          </label>
-          <label className={ui.field}>
-            <span>Fast Cumulation : personnes actives</span>
-            {input(r.fastCumulation.people, (n) => set({ fastCumulation: { ...r.fastCumulation, people: n } }), r.fastCumulation.people !== d.fastCumulation.people)}
-          </label>
-          <label className={ui.field}>
-            <span>Fast Cumulation : montant (FCFA, 0 = à confirmer)</span>
-            {input(r.fastCumulation.amount, (n) => set({ fastCumulation: { ...r.fastCumulation, amount: n } }), r.fastCumulation.amount !== d.fastCumulation.amount)}
           </label>
         </div>
       </section>

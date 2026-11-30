@@ -79,9 +79,9 @@ need no migration.
 
 | Route         | What it does                                                   |
 | ------------- | -------------------------------------------------------------- |
-| `/`           | Hero (the interactive hand), products, rate matrix, binary calculator, generations, worked example |
+| `/`           | Hero (the interactive package picker), products, rate matrix, binary calculator, generations, worked example |
 | `/packages`   | The five packages side by side, plus the full rate table        |
-| `/plan`       | Direct sponsorship, binary, generations, Fast Cumulative, discounts |
+| `/plan`       | Direct sponsorship, binary, generations, Star Bonus, discounts |
 | `/calculator` | Direct sponsorship and binary matching calculators              |
 | `/awards`     | Star → Emerald → Diamond → Sapphire                             |
 | `/join`       | Registration form, places the member in the tree, returns a member code |
@@ -143,9 +143,9 @@ can show the right label without making every page dynamically rendered.
 
 ## Design
 
-The five packages are named after the fingers, so the hand is the identity: the
-hero is a hand whose fingers are the packages, at real finger proportions (the
-thumb is short and set apart, and it is also the strongest package). Palette is
+DHI sells natural health products only (food supplements, herbal teas, coffee);
+the site shows DHI's own product photos, never generic stock. The hero shows the
+five packages as bars of different heights (Infinity is set apart). Palette is
 West African indigo dye with marigold and a jade used only for growth and
 matched volume. Type is Bricolage Grotesque for display and Instrument Sans for
 body, with tabular figures everywhere a PV or FCFA amount appears.
@@ -207,7 +207,7 @@ the payment in `/admin`, which **activates** the member in one transaction:
    (generation 8, counting the ancestor as 1), and each ancestor's legs are
    matched: whole 25 PV pairs pay the package binary rate, the rest carries forward;
 3. the sponsor's direct bonus is paid (pending if the sponsor's own pack is not yet confirmed);
-4. Fast Cumulation and awards are re-evaluated up the line.
+4. The Star Bonus and awards are re-evaluated up the line.
 
 Marketplace orders follow `pending → confirmed (paid) → processing → shipped →
 delivered`. Payment credits the buyer's PV and an affiliate commission as
@@ -227,8 +227,9 @@ All of these are single settings in `/admin` → Configuration or in [`plan.ts`]
   people below, 255 positions.
 - **Award PV** is group volume: own PV plus downline PV within eight generations.
   Award packages are "at least" (an Infinity member qualifies for Master requirements).
-- **Fast Cumulation** unlocks at 254 active people within eight generations. Its
-  amount is not published, so it is 0 (qualification recorded) until set.
+- **Star Bonus** (the old "Fast Cumulation" is the same bonus and no longer exists
+  separately): 254 people in the downline **or** 3 175 PV on each leg; pays a
+  laptop and 100 000 FCFA.
 - **Rounding**: amounts are whole FCFA and rates basis points; each payout is
   rounded down once (22.5% of one pair is 2 812 FCFA, not 2 812.5).
 - **Direct bonus** is the sponsor's rate on the PV value of the recruit's package.
@@ -239,9 +240,9 @@ All of these are single settings in `/admin` → Configuration or in [`plan.ts`]
 
 ## Before going live
 
-- Replace the placeholder photography and the two member quotes on the home page
+- Replace the remaining people photos and the two member quotes on the home page
   with real DHI photography and real, attributable testimonials.
-- Confirm the Fast Cumulative amount and the exact award-level conditions with
+- Confirm the exact award-level conditions with
   the DHI office; the award requirements on `/awards` describe the network shape
   from the plan, not published payout figures.
 - Registration records an intent to join; it does not take payment.

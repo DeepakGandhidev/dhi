@@ -2,7 +2,6 @@ import type { PipelineStage } from "mongoose";
 import { BonusEntry, Member, Order, Payout, PvEntry, type BonusType, type MemberDoc } from "../models";
 import { calculateMemberAwards, gradeOf } from "./awards";
 import { getBinaryState, groupPv, pairsPaidToday, personalPv, releaseHeldPairs } from "./binary";
-import { fastCumulationProgress } from "./fastCumulation";
 import { expireHeldPurchaseBonuses } from "./maintenance";
 import { getGenerationStats, networkSummary } from "./network";
 import { unreadCount } from "./notifications";
@@ -24,7 +23,7 @@ export async function getDashboard(memberCode: string) {
     await releaseHeldPairs(memberCode).catch((err) => console.error("[dashboard] held pairs", err));
   }
 
-  const [own, group, network, generations, binary, wallet, earnings, awards, fast, unread, recent, packageOrder, sponsor] =
+  const [own, group, network, generations, binary, wallet, earnings, awards, unread, recent, packageOrder, sponsor] =
     await Promise.all([
       personalPv(memberCode),
       groupPv(memberCode),
@@ -34,7 +33,6 @@ export async function getDashboard(memberCode: string) {
       getWallet(memberCode),
       earningsByType(memberCode),
       calculateMemberAwards(memberCode),
-      fastCumulationProgress(memberCode),
       unreadCount(memberCode),
       BonusEntry.find({ member: memberCode }).sort({ createdAt: -1 }).limit(6).lean(),
       Order.findOne({ buyer: memberCode, kind: "package" }).lean(),
@@ -74,7 +72,6 @@ export async function getDashboard(memberCode: string) {
     wallet,
     earnings,
     awards: awards?.awards ?? [],
-    fastCumulation: fast,
     unread,
     recent,
     packageOrder: packageOrder

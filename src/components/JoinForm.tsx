@@ -302,7 +302,7 @@ export function JoinForm() {
       {/* Live summary of what they have chosen */}
       <aside className={styles.aside} aria-live="polite">
         <h2 className={styles.asideHead}>{pkg.name}</h2>
-        <p className={styles.asideSub}>{pkg.finger}</p>
+        <p className={styles.asideSub}>{pkg.pv} PV</p>
 
         <div className={styles.asideRow}>
           <span>To pay</span>

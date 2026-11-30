@@ -41,8 +41,7 @@ const SECTIONS = [
   { id: "upgrade", label: "Upgrade bonus" },
   { id: "fastshop", label: "Fast Shop" },
   { id: "mutual", label: "Mutual Support" },
-  { id: "star", label: "Star bonus" },
-  { id: "fast", label: "Fast Cumulative" },
+  { id: "star", label: "Star Bonus" },
   { id: "discount", label: "Your discount" },
 ];
 
@@ -371,46 +370,36 @@ export default function PlanPage() {
         </div>
       </section>
 
-      {/* Star bonus */}
-      <section className="section section--tight" id="star" style={{ background: "var(--paper-deep)" }}>
-        <div className="shell">
-          <div className={styles.head}>
-            <h2 className={styles.h2}>The Star bonus</h2>
-            <p className="lede">
-              Paid automatically the moment you reach either one of two marks:{" "}
-              <span className="num">{NETWORK_BELOW}</span> people in your lineage, or{" "}
-              <span className="num">{STAR_LEG_PV.toLocaleString("en-US")} PV</span> accumulated
-              on your left and on your right. The reward is one computer and{" "}
-              <span className="num">{formatFcfa(AWARD_BY_ID.star.cash)}</span> in cash.
-            </p>
-          </div>
-          <Link href="/awards" className="btn btn--ghost">
-            See every award
-          </Link>
-        </div>
-      </section>
-
-      {/* Fast Cumulative */}
-      <section className="section section--tight" id="fast">
+      {/* Star Bonus */}
+      <section className="section section--tight" id="star">
         <div className="shell">
           <div className={styles.fast}>
             <div>
               <div className={`${styles.fastNum} num`}>{NETWORK_BELOW}</div>
-              <p className={styles.fastLabel}>people, and the Fast Cumulative unlocks.</p>
+              <p className={styles.fastLabel}>
+                people in your downline — or{" "}
+                <span className="num">{STAR_LEG_PV.toLocaleString("en-US")} PV</span> on your left and on
+                your right — and the Star Bonus is yours.
+              </p>
             </div>
             <div>
               <h2 className={styles.h2} style={{ color: "var(--paper)" }}>
-                Fast Cumulative
+                Star Bonus
               </h2>
               <p style={{ color: "#b9c0e6", fontSize: "var(--t-s)" }}>
-                A milestone of its own, separate from the binary: the structure complete to the end of the eighth generation,{" "}
-                {NETWORK_BELOW} positions below you, both legs carrying their share. It rewards
-                finishing the shape rather than running one strong leg.
+                Paid automatically as soon as you meet either one of two conditions:{" "}
+                <span className="num">{NETWORK_BELOW}</span> people in your downline, or{" "}
+                <span className="num">{STAR_LEG_PV.toLocaleString("en-US")} PV</span> accumulated on
+                the left and right sides. The reward: one laptop plus{" "}
+                <span className="num">{formatFcfa(AWARD_BY_ID.star.cash)}</span> in cash.
               </p>
               <p style={{ color: "#8189b8", fontSize: "var(--t-xs)", margin: 0 }}>
-                Confirm the current Fast Cumulative amount with your sponsor or the DHI office
-                before you plan around it.
+                To reach the eighth generation, {NETWORK_BELOW} people must be under the same
+                member — {NETWORK_TOTAL} positions counting the starting member.
               </p>
+              <Link href="/awards" className="btn btn--ghost" style={{ marginTop: 18, color: "#fff", borderColor: "rgba(255,255,255,.3)" }}>
+                See every award
+              </Link>
             </div>
           </div>
         </div>

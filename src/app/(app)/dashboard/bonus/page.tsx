@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { currentMember } from "@/lib/auth";
 import { BonusEntry, type BonusType } from "@/lib/models";
 import { getBinaryState } from "@/lib/services/binary";
-import { fastCumulationProgress } from "@/lib/services/fastCumulation";
+import { calculateMemberAwards } from "@/lib/services/awards";
 import { getRules } from "@/lib/services/rules";
 import { t } from "@/i18n/fr";
 import { formatBps, formatDate, formatFcfa, formatNumber, formatPv, formatSignedFcfa } from "@/lib/format";
@@ -22,9 +22,9 @@ const TABS = [
   { id: "purchase", label: "Bonus générationnel", types: ["GENERATIONAL_PURCHASE"] },
   { id: "upgrade", label: "Bonus upgrade", types: ["UPGRADE"] },
   { id: "mutual", label: "Bonus d'entraide", types: ["MUTUAL_SUPPORT"] },
-  { id: "fast", label: "Fast Cumulation", types: ["FAST_CUMULATION"] },
+  { id: "star", label: "Star Bonus", types: ["AWARD"] },
   { id: "affiliate", label: "Commissions marketplace", types: ["AFFILIATE_COMMISSION"] },
-  { id: "other", label: "Autres bonus", types: ["REGISTRATION", "AWARD", "ADJUSTMENT"] },
+  { id: "other", label: "Autres bonus", types: ["REGISTRATION", "ADJUSTMENT"] },
 ] as const satisfies readonly { id: string; label: string; types: readonly BonusType[] }[];
 
 type Search = Promise<Record<string, string | undefined>>;
@@ -54,7 +54,12 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
 
   const extra =
     tab.id === "binary" ? await getBinaryState(me.memberCode) : null;
-  const fast = tab.id === "fast" ? await fastCumulationProgress(me.memberCode) : null;
+  const star =
+    tab.id === "star"
+      ? (await calculateMemberAwards(me.memberCode))?.awards.find((a) => a.award === "star") ?? null
+      : null;
+  const starPeople = star?.requirements.find((r) => r.kind === "network");
+  const starLegs = star?.requirements.find((r) => r.kind === "legs");
 
   return (
     <div className={ui.page}>
@@ -158,24 +163,33 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
               restent en report et sont payées les jours suivants.
             </p>
           </div>
-        ) : tab.id === "fast" && fast ? (
+        ) : tab.id === "star" && star ? (
           <div className={ui.formGrid}>
-            <ProgressBar
-              label="Personnes actives dans les 8 générations"
-              value={`${formatNumber(fast.active)} / ${formatNumber(fast.required)}`}
-              ratio={fast.ratio}
-              tone="purple"
-            />
-            {fast.reachedAt ? (
-              <Notice tone="green" icon="check" title="Fast Cumulation débloqué">
-                Atteint le {formatDate(fast.reachedAt)}.
-                {fast.amount > 0 ? ` Montant : ${formatFcfa(fast.amount)}.` : " Le montant sera confirmé par DHI."}
+            {starPeople && starPeople.kind === "network" ? (
+              <ProgressBar
+                label="Personnes dans votre lignée (8 générations)"
+                value={`${formatNumber(starPeople.current)} / ${formatNumber(starPeople.required)}`}
+                ratio={starPeople.ratio}
+                tone="purple"
+              />
+            ) : null}
+            {starLegs && starLegs.kind === "legs" ? (
+              <ProgressBar
+                label="ou PV cumulés sur chaque branche (branche la plus faible)"
+                value={`${formatNumber(starLegs.current)} / ${formatNumber(starLegs.required)} PV`}
+                ratio={starLegs.ratio}
+              />
+            ) : null}
+            {star.unlockedAt ? (
+              <Notice tone="green" icon="check" title="Star Bonus débloqué">
+                Atteint le {formatDate(star.unlockedAt)}. Récompense : {star.reward.join(" + ")}.
               </Notice>
             ) : (
               <p className={ui.pageSub} style={{ margin: 0 }}>
-                Le Fast Cumulation est distinct du bonus binaire : il récompense une structure
-                complète jusqu&apos;à la fin de la {rules.generationLimit}e génération ({formatNumber(fast.required)} personnes
-                actives). {fast.amount > 0 ? `Montant : ${formatFcfa(fast.amount)}.` : "Le montant est communiqué par DHI."}
+                Le Star Bonus est versé automatiquement dès que vous remplissez l&apos;une des deux
+                conditions : {formatNumber(starPeople?.required ?? 254)} personnes dans votre lignée, ou{" "}
+                {formatNumber(starLegs?.required ?? 3175)} PV cumulés à gauche et à droite. Récompense :{" "}
+                {star.reward.join(" + ")}.
               </p>
             )}
           </div>
@@ -190,7 +204,7 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
         ) : (
           <p className={ui.pageSub} style={{ margin: 0 }}>
             Bonus de saisie ({formatFcfa(rules.packages.thumb.registrationBonus)} par personne enregistrée, pack{" "}
-            {rules.packages.thumb.name}), récompenses d&apos;Awards versées en argent et ajustements effectués par DHI,
+            {rules.packages.thumb.name}) et ajustements effectués par DHI,
             chacun avec son motif.
           </p>
         )}

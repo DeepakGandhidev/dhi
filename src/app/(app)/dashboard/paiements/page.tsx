@@ -23,7 +23,7 @@ const FILTERS: { id: string; label: string }[] = [
   { id: "GENERATIONAL_PURCHASE", label: "Générationnel" },
   { id: "UPGRADE", label: "Upgrade" },
   { id: "MUTUAL_SUPPORT", label: "Entraide" },
-  { id: "FAST_CUMULATION", label: "Fast Cumulation" },
+  { id: "AWARD", label: "Star Bonus et Awards" },
   { id: "AFFILIATE_COMMISSION", label: "Commissions" },
   { id: "PAYOUT", label: "Retraits" },
 ];
@@ -46,7 +46,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   ]);
   const byType = (k: string) => earnings[k]?.approved ?? 0;
   const other =
-    (earnings.REGISTRATION?.approved ?? 0) + (earnings.AWARD?.approved ?? 0) + (earnings.ADJUSTMENT?.approved ?? 0);
+    (earnings.REGISTRATION?.approved ?? 0) + (earnings.ADJUSTMENT?.approved ?? 0);
 
   return (
     <div className={ui.page}>
@@ -77,8 +77,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
             <dd>{formatFcfa(byType("UPGRADE"))}</dd>
             <dt>Bonus d&apos;entraide</dt>
             <dd>{formatFcfa(byType("MUTUAL_SUPPORT"))}</dd>
-            <dt>Fast Cumulation</dt>
-            <dd>{formatFcfa(byType("FAST_CUMULATION"))}</dd>
+            <dt>Star Bonus et Awards</dt>
+            <dd>{formatFcfa(byType("AWARD"))}</dd>
             <dt>Commissions marketplace</dt>
             <dd>{formatFcfa(byType("AFFILIATE_COMMISSION"))}</dd>
             <dt>Autres bonus</dt>

@@ -16,7 +16,7 @@ export default function PackagesPage() {
       <section className="section section--tight">
         <div className="shell">
           <div className={styles.intro}>
-            <h1 className={styles.title}>Five packages, named for the hand</h1>
+            <h1 className={styles.title}>Five packages, one natural health range</h1>
             <p className="lede">
               A package is stock plus a position. The products are yours to sell or use; the
               PV is credited to the leg you were placed on. Every rate you earn for the rest
@@ -33,7 +33,7 @@ export default function PackagesPage() {
 
                 <div>
                   <h2 className={styles.name}>{p.name}</h2>
-                  <span className={styles.finger}>{p.finger}</span>
+                  <span className={styles.finger}>{p.pv} PV</span>
                   <p className={styles.blurb}>{p.blurb}</p>
                   <div className={styles.cta}>
                     <Link href={`/join?package=${p.id}`} className="btn btn--ghost">

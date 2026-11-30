@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { BinaryVolume, BonusEntry, Member, MemberAward, Milestone, Notification, Order, PvEntry, VolumeEntry, Wallet } from "@/lib/models";
+import { BinaryVolume, BonusEntry, Member, MemberAward, Notification, Order, PvEntry, VolumeEntry, Wallet } from "@/lib/models";
 import { activateMember } from "@/lib/services/members";
 import { getGenerationStats, getMemberGeneration, getNodeChildren, networkSummary } from "@/lib/services/network";
 import { groupPv, personalPv, releaseHeldPairs } from "@/lib/services/binary";
@@ -290,34 +290,6 @@ describe("generation stats and network", () => {
     expect(kids![0].generation).toBe(3);
     // A member cannot open someone outside their own downline.
     expect(await getNodeChildren(b, a)).toBeNull();
-  });
-});
-
-describe("fast cumulation", () => {
-  it("is recorded once when the structure is complete, separately from the binary", async () => {
-    await setRules({ fastCumulation: { people: 2, amount: 50_000 } });
-    const root = await joinActive(undefined, "left", "ring");
-    await joinActive(root, "left", "little");
-    expect(await Milestone.countDocuments({ member: root })).toBe(0);
-    await joinActive(root, "right", "little");
-
-    expect(await Milestone.countDocuments({ member: root, kind: "fast_cumulation" })).toBe(1);
-    const fc = await BonusEntry.findOne({ member: root, type: "FAST_CUMULATION" }).lean();
-    expect(fc!.amount).toBe(50_000);
-    // Binary for the same event is its own entry.
-    expect(await BonusEntry.countDocuments({ member: root, type: "BINARY" })).toBe(1);
-
-    await joinActive(root, "left", "little");
-    expect(await BonusEntry.countDocuments({ member: root, type: "FAST_CUMULATION" })).toBe(1);
-  });
-
-  it("records the milestone without paying while the amount is unset", async () => {
-    await setRules({ fastCumulation: { people: 2 } });
-    const root = await joinActive(undefined);
-    await joinActive(root, "left");
-    await joinActive(root, "right");
-    expect(await Milestone.countDocuments({ member: root })).toBe(1);
-    expect(await BonusEntry.countDocuments({ type: "FAST_CUMULATION" })).toBe(0);
   });
 });
 

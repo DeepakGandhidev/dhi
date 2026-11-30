@@ -139,7 +139,7 @@ export async function registerMember(value: Registration) {
  * member → active, package order → paid, package PV credited (which feeds
  * the binary of every ancestor within the generation limit), sponsor's
  * direct bonus, any bonuses they earned while pending approved, their own
- * carried volume matched, then Fast Cumulation and awards up the line.
+ * carried volume matched, then the Star Bonus and awards up the line.
  */
 export async function activateMember(memberCode: string, by: string, paymentRef?: string) {
   return withTx(async (session) => {

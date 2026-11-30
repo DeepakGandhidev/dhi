@@ -80,7 +80,7 @@ export function BinaryMatchingTable() {
             {PACKAGES.map((p) => (
               <th key={p.id} scope="col" className={styles.pkgHead}>
                 <span className={styles.pkgName}>{p.name}</span>
-                <span className={styles.pkgFinger}>{p.finger}</span>
+                <span className={styles.pkgFinger}>{p.pv} PV</span>
               </th>
             ))}
           </tr>

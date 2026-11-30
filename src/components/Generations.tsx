@@ -43,8 +43,8 @@ export function Generations() {
           </p>
         </div>
         <p className={styles.totalNote}>
-          The binary bonus is paid down to the eighth generation. Volume created deeper than
-          that still builds your legs; it stops adding to this bonus.
+          Fill all eight generations — or reach 3 175 PV on each leg — and the Star Bonus is
+          yours: a laptop and 100 000 FCFA in cash.
         </p>
       </Reveal>
     </div>

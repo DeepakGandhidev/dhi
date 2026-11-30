@@ -5,14 +5,14 @@
  */
 export const IMAGES = {
   productsFlatlay: {
-    src: "https://images.unsplash.com/photo-1596462502278-27bfdc403348",
-    alt: "Brushes, powders and a lipstick laid out on a sand-coloured surface",
-    credit: "Unsplash",
+    src: "/products/moving-coffee.jpg",
+    alt: "DHI Mooving Coffee, caffeine-free herbal coffee: box of 30 sachets",
+    credit: "DHI",
   },
   soap: {
-    src: "https://images.unsplash.com/photo-1584305574647-0cc949a2bb9f",
-    alt: "Two bars of handmade soap, one tied with twine, on a stone surface",
-    credit: "Unsplash",
+    src: "/products/active-life.jpg",
+    alt: "DHI Active Life food supplement: bottle of 60 capsules",
+    credit: "DHI",
   },
   memberOne: {
     src: "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e",
@@ -35,6 +35,8 @@ export type ImageKey = keyof typeof IMAGES;
 
 /** Unsplash resizing params, so we never ship a 4000px original. */
 export function photoUrl(src: string, w: number, h?: number) {
+  // DHI's own photos are served from /public as they are.
+  if (src.startsWith("/")) return src;
   const params = new URLSearchParams({
     w: String(w),
     q: "72",

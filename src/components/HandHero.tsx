@@ -24,8 +24,8 @@ export function HandHero() {
         <div className={styles.grid}>
           <div className={styles.copy}>
             <h1 className={styles.title}>
-              Five fingers.
-              <span className={styles.titleLine2}>One hand of business.</span>
+              Five packages.
+              <span className={styles.titleLine2}>One natural health business.</span>
             </h1>
             <p className={styles.lede}>
               DHI International pays you on what your two legs build together. Pick the

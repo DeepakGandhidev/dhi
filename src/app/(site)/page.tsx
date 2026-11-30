@@ -61,8 +61,8 @@ export default function Home() {
                 Everything starts with a product someone wanted anyway.
               </h2>
               <p className="lede">
-                Every DHI package is stock: cosmetics, skincare and personal care you sell,
-                use, or both. Points follow the products — each 25 PV of volume is{" "}
+                Every DHI package is stock: natural health products — food supplements,
+                herbal teas and caffeine-free coffee — that you sell, use, or both. Points follow the products — each 25 PV of volume is{" "}
                 <span className="num">{formatFcfa(pvToFcfa(PAIR_PV))}</span> — so the bonuses
                 below are never paid on recruitment alone.
               </p>
@@ -236,9 +236,9 @@ export default function Home() {
           <div className={styles.close}>
             <div>
               <h2 className={styles.closeTitle}>
-                Pick a finger.
+                Pick a package.
                 <br />
-                Start the hand.
+                Start your network.
               </h2>
               <p className="lede" style={{ color: "#b9c0e6" }}>
                 Registration takes a few minutes. You will get a member code to give the
@@ -255,7 +255,7 @@ export default function Home() {
                 "Sponsor one person left and one right",
                 "Earn your direct bonus immediately",
                 "Match 25 PV against 25 PV for each pair",
-                "Complete eight generations for Star and Fast Cumulation",
+                "Reach 254 people or 3 175 PV a leg for the Star Bonus",
               ].map((step, i) => (
                 <Reveal key={step} as="li" delay={i * 80} className={styles.closeStep}>
                   <span className={`${styles.closeStepNum} num`}>{i + 1}</span>

@@ -19,7 +19,6 @@ export type PackageId = "little" | "index" | "ring" | "middle" | "thumb";
 export type Package = {
   id: PackageId;
   name: string;
-  finger: string;
   products: number;
   pv: number;
   amount: number;
@@ -63,7 +62,6 @@ export const PACKAGES: Package[] = [
   {
     id: "little",
     name: "Starter",
-    finger: "Little finger",
     products: 1,
     pv: 25,
     amount: 25_600,
@@ -83,7 +81,6 @@ export const PACKAGES: Package[] = [
   {
     id: "index",
     name: "Booster",
-    finger: "Index finger",
     products: 3,
     pv: 75,
     amount: 76_800,
@@ -103,7 +100,6 @@ export const PACKAGES: Package[] = [
   {
     id: "ring",
     name: "Premium",
-    finger: "Ring finger",
     products: 5,
     pv: 125,
     amount: 128_000,
@@ -123,7 +119,6 @@ export const PACKAGES: Package[] = [
   {
     id: "middle",
     name: "Master",
-    finger: "Middle finger",
     products: 16,
     pv: 400,
     amount: 409_600,
@@ -143,7 +138,6 @@ export const PACKAGES: Package[] = [
   {
     id: "thumb",
     name: "Infinity",
-    finger: "Thumb",
     products: 64,
     pv: 1_000,
     amount: 1_000_000,
@@ -266,9 +260,9 @@ export const AWARDS: AwardRule[] = [
     cash: 100_000,
     sponsoredWith: null,
     groupPv: 0,
-    reward: ["1 ordinateur", "100 000 FCFA en espèces"],
+    reward: ["1 ordinateur portable", "100 000 FCFA en espèces"],
     requirement: `${NETWORK_BELOW} people in your lineage, or ${STAR_LEG_PV.toLocaleString("en-US")} PV on each leg`,
-    detail: `${NETWORK_BELOW} active people below you, or ${STAR_LEG_PV.toLocaleString("en-US")} PV accumulated on both your left and your right leg — whichever comes first, on any package. Reward: a computer and 100 000 FCFA in cash.`,
+    detail: `${NETWORK_BELOW} active people below you, or ${STAR_LEG_PV.toLocaleString("en-US")} PV accumulated on both your left and your right leg — whichever comes first, on any package. Reward: a laptop and 100 000 FCFA in cash.`,
   },
   {
     id: "emerald",
@@ -325,12 +319,6 @@ export const AWARD_BY_ID = Object.fromEntries(AWARDS.map((a) => [a.id, a])) as R
 /** Marketplace affiliate commission, in basis points of the sale (800 = 8%). */
 export const AFFILIATE_BPS = 800;
 
-/**
- * Fast Cumulation: unlocked once the structure is complete through the 8th
- * generation. The payout is not published; it stays 0 (qualification is
- * still recorded) until DHI sets it in the admin configuration.
- */
-export const FAST_CUMULATION = { people: NETWORK_BELOW, amount: 0 };
 
 /** Money helpers -------------------------------------------------------- */
 
