@@ -4,6 +4,7 @@ export * from "./member";
 export * from "./ledger";
 export * from "./marketplace";
 export * from "./system";
+export * from "./stockist";
 
 // Server components query models directly. Mongoose queues those queries
 // until a connection exists, so open it as soon as the models load; on a

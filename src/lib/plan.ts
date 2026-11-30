@@ -168,6 +168,39 @@ export const PURCHASE_GENERATIONS = 10;
 export const AUTOSHIP = { minPv: 50, maxPv: 100 };
 
 /**
+ * Stockist plan. An investor buys stock for the amount of their level; the
+ * level's rate is paid on the products they destock, as recorded in their
+ * back office. Levels and categories go together, smallest first. The
+ * renewal threshold is how much they may destock, as a multiple of their
+ * capital, before the capital has to be renewed; null means unlimited.
+ */
+export type StockistLevelId = "team" | "city" | "region" | "country" | "subregion";
+export type StockistLevel = {
+  id: StockistLevelId;
+  name: string;
+  nameFr: string;
+  category: string;
+  categoryFr: string;
+  investment: number;
+  rate: number;
+  renewal: number | null;
+};
+export const STOCKIST_LEVELS: StockistLevel[] = [
+  { id: "team", name: "Team", nameFr: "Équipe", category: "Discovery", categoryFr: "Découverte", investment: 5_000_000, rate: 0.05, renewal: 1 },
+  { id: "city", name: "City", nameFr: "Ville", category: "Essential", categoryFr: "Essentiel", investment: 15_000_000, rate: 0.07, renewal: 1.5 },
+  { id: "region", name: "Region", nameFr: "Région", category: "Primo Shop", categoryFr: "Primo Shop", investment: 50_000_000, rate: 0.09, renewal: 2 },
+  { id: "country", name: "Country", nameFr: "Pays", category: "Super Shop", categoryFr: "Super Shop", investment: 150_000_000, rate: 0.12, renewal: null },
+  { id: "subregion", name: "Sub-region", nameFr: "Sous-région", category: "Wholesaler Shop", categoryFr: "Wholesaler Shop", investment: 460_000_000, rate: 0.14, renewal: null },
+];
+export const STOCKIST_BY_ID = Object.fromEntries(STOCKIST_LEVELS.map((l) => [l.id, l])) as Record<StockistLevelId, StockistLevel>;
+/** From this investment, DHI provides the full support package. */
+export const STOCKIST_SUPPORT = {
+  from: 15_000_000,
+  items: ["Service vehicle", "DHI gadgets: bag, thermos and pen", "Promotional banner (kakemono)", "DHI cap", "Flowers", "Dedicated trainer"],
+  itemsFr: ["Véhicule de service", "Gadgets DHI : sac, thermos et stylo", "Kakémono", "Casquette DHI", "Fleurs", "Formateur dédié"],
+};
+
+/**
  * Fast Shop: for `hours` after the month's maintenance is reached, a member's
  * product discount goes up by `extra` on top of their package discount.
  * DHI has not published the extra; 5 points is a placeholder the office can
@@ -220,95 +253,131 @@ export const PACKAGE_RANK: Record<PackageId, number> = {
   thumb: 5,
 };
 
-export type AwardId = "star" | "emerald" | "diamond" | "sapphire";
+export const AWARD_IDS = [
+  "star",
+  "silver",
+  "platinum",
+  "gold",
+  "emerald",
+  "sapphire",
+  "diamond",
+  "manager",
+  "divisional_manager",
+  "protocol",
+  "president",
+  "shareholder",
+] as const;
+export type AwardId = (typeof AWARD_IDS)[number];
+
+export type AwardTone = "gold" | "green" | "blue" | "purple";
 
 export type AwardRule = {
   id: AwardId;
   name: string;
   /** French display name, as used in the member portal. */
   nameFr: string;
+  /** The distinction line from DHI's award program. */
+  distinction: string;
   stone: string;
+  tone: AwardTone;
   /** Lowest package that qualifies; null means any package. */
   minPackage: PackageId | null;
   /** Active people required within the generation limit. */
   networkPeople: number;
   /**
-   * PV accumulated on EACH leg. When set together with `networkPeople`, either
-   * one qualifies: the people or the volume.
+   * PV accumulated on EACH leg (left and right, balanced). When set together
+   * with `networkPeople`, either one qualifies: the people or the volume.
    */
   legPv: number;
-  /** Cash part of the reward, credited to the wallet when the award unlocks. */
+  /** PV accumulated on both legs together, without balancing them. */
+  totalPv: number;
+  /**
+   * Members in the downline who must already hold an award. "each_leg": at
+   * least `count` on the left AND `count` on the right. "downline": `count`
+   * anywhere below, on either side.
+   */
+  holders: { award: AwardId; count: number; scope: "each_leg" | "downline" } | null;
+  /** Cash credited to the wallet automatically when the award unlocks. */
   cash: number;
-  /** Personally sponsored members who must already hold this award. */
-  sponsoredWith: { award: AwardId; count: number } | null;
-  /** Group volume: own PV plus downline PV within the generation limit. */
-  groupPv: number;
+  /** Value of the reward in FCFA, shown to members; paid by DHI, not credited. */
+  value: number;
   reward: string[];
   requirement: string;
   detail: string;
 };
+
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+type Ladder = Pick<AwardRule, "id" | "name" | "nameFr" | "distinction" | "stone" | "tone" | "minPackage" | "value" | "reward"> & {
+  legPv?: number;
+  totalPv?: number;
+  holders: AwardRule["holders"];
+  rewardEn: string;
+};
+
+/** DHI award program, after the Star Bonus: balanced legs up to Manager, total PV from Divisional Manager on. */
+const LADDER: Ladder[] = [
+  { id: "silver", name: "Silver", nameFr: "Silver", distinction: "Excellence Distinction", stone: "#A9B4C2", tone: "blue", minPackage: "ring", legPv: 10_000, holders: { award: "star", count: 1, scope: "each_leg" }, value: 600_000, reward: ["Une moto (600 000 FCFA)"], rewardEn: "a motorcycle (600,000 FCFA)" },
+  { id: "platinum", name: "Platinum", nameFr: "Platinum", distinction: "Prestige Distinction", stone: "#7F8FA6", tone: "blue", minPackage: "index", legPv: 50_000, holders: { award: "silver", count: 1, scope: "each_leg" }, value: 7_000_000, reward: ["Une voiture (7 000 000 FCFA)"], rewardEn: "a car (7,000,000 FCFA)" },
+  { id: "gold", name: "Gold", nameFr: "Gold", distinction: "Excellence Distinction", stone: "#E0A526", tone: "gold", minPackage: "middle", legPv: 90_000, holders: { award: "platinum", count: 1, scope: "each_leg" }, value: 15_000_000, reward: ["Un terrain d'une valeur de 15 000 000 FCFA"], rewardEn: "land valued at 15,000,000 FCFA" },
+  { id: "emerald", name: "Emerald", nameFr: "Émeraude", distinction: "Prestige Distinction", stone: "#12907A", tone: "green", minPackage: "thumb", legPv: 150_000, holders: { award: "gold", count: 1, scope: "each_leg" }, value: 20_000_000, reward: ["Chèque de 20 000 000 FCFA"], rewardEn: "a 20,000,000 FCFA cheque" },
+  { id: "sapphire", name: "Sapphire", nameFr: "Saphir", distinction: "Prestige Distinction", stone: "#3557C9", tone: "blue", minPackage: "thumb", legPv: 500_000, holders: { award: "emerald", count: 1, scope: "each_leg" }, value: 25_000_000, reward: ["Une voiture de luxe (25 000 000 FCFA)"], rewardEn: "a luxury car (25,000,000 FCFA)" },
+  { id: "diamond", name: "Diamond", nameFr: "Diamant", distinction: "Supreme Distinction", stone: "#8FC3E6", tone: "blue", minPackage: "thumb", legPv: 1_000_000, holders: { award: "sapphire", count: 1, scope: "each_leg" }, value: 35_000_000, reward: ["Une maison (35 000 000 FCFA)"], rewardEn: "a house (35,000,000 FCFA)" },
+  { id: "manager", name: "Manager", nameFr: "Manager", distinction: "Excellence Distinction", stone: "#1F2A5C", tone: "purple", minPackage: "thumb", legPv: 2_000_000, holders: { award: "diamond", count: 1, scope: "each_leg" }, value: 50_000_000, reward: ["Chèque de 50 000 000 FCFA"], rewardEn: "a 50,000,000 FCFA cheque" },
+  { id: "divisional_manager", name: "Divisional Manager", nameFr: "Divisional Manager", distinction: "Excellence Distinction", stone: "#5B3FB8", tone: "purple", minPackage: "thumb", totalPv: 5_000_000, holders: { award: "manager", count: 2, scope: "downline" }, value: 100_000_000, reward: ["Bien locatif ou chèque de 100 000 000 FCFA"], rewardEn: "a rental property or a 100,000,000 FCFA cheque" },
+  { id: "protocol", name: "Protocol", nameFr: "Protocol", distinction: "Supreme Distinction", stone: "#7B4FD6", tone: "purple", minPackage: "thumb", totalPv: 8_000_000, holders: { award: "divisional_manager", count: 2, scope: "downline" }, value: 0, reward: ["Maison ou appartement meublé"], rewardEn: "a furnished house or apartment" },
+  { id: "president", name: "President", nameFr: "Président", distinction: "Excellence Distinction", stone: "#B8862B", tone: "gold", minPackage: "thumb", totalPv: 15_000_000, holders: { award: "protocol", count: 2, scope: "downline" }, value: 450_000_000, reward: ["Chèque de 450 000 000 FCFA"], rewardEn: "a 450,000,000 FCFA cheque" },
+  { id: "shareholder", name: "Shareholder", nameFr: "Actionnaire", distinction: "Supreme Distinction", stone: "#171A3A", tone: "gold", minPackage: null, totalPv: 100_000_000, holders: { award: "president", count: 2, scope: "downline" }, value: 1_000_000_000, reward: ["Chèque de 1 000 000 000 FCFA", "10 actions dans tous les projets de l'entreprise"], rewardEn: "a 1,000,000,000 FCFA cheque plus 10 shares in all company projects" },
+];
+
+const AWARD_NAME = (id: AwardId) => (id === "star" ? "Star" : LADDER.find((l) => l.id === id)!.name);
 
 export const AWARDS: AwardRule[] = [
   {
     id: "star",
     name: "Star",
     nameFr: "Star",
+    distinction: "Star Bonus",
     stone: "#FFB627",
+    tone: "gold",
     minPackage: null,
     networkPeople: NETWORK_BELOW,
     legPv: STAR_LEG_PV,
+    totalPv: 0,
+    holders: null,
     cash: 100_000,
-    sponsoredWith: null,
-    groupPv: 0,
+    value: 0,
     reward: ["1 ordinateur portable", "100 000 FCFA en espèces"],
-    requirement: `${NETWORK_BELOW} people in your lineage, or ${STAR_LEG_PV.toLocaleString("en-US")} PV on each leg`,
-    detail: `${NETWORK_BELOW} active people below you, or ${STAR_LEG_PV.toLocaleString("en-US")} PV accumulated on both your left and your right leg — whichever comes first, on any package. Reward: a laptop and 100 000 FCFA in cash.`,
+    requirement: `${NETWORK_BELOW} people in your downline, or ${fmt(STAR_LEG_PV)} PV on each leg`,
+    detail: `${NETWORK_BELOW} people below you, or ${fmt(STAR_LEG_PV)} PV accumulated on both your left and your right leg — whichever comes first, on any package. Reward: a laptop and 100 000 FCFA in cash.`,
   },
-  {
-    id: "emerald",
-    name: "Emerald",
-    nameFr: "Émeraude",
-    stone: "#12907A",
-    minPackage: "ring",
-    networkPeople: 0,
-    legPv: 0,
-    cash: 0,
-    sponsoredWith: { award: "star", count: 1 },
-    groupPv: 15_000,
-    reward: ["Une moto"],
-    requirement: "Hold Premium, sponsor 1 Star, accumulate 15 000 PV",
-    detail: "Premium package or above, one personally sponsored member at Star, and 15 000 PV. Reward: a motorcycle.",
-  },
-  {
-    id: "diamond",
-    name: "Diamond",
-    nameFr: "Diamond",
-    stone: "#8FA3D9",
-    minPackage: "middle",
-    networkPeople: 0,
-    legPv: 0,
-    cash: 0,
-    sponsoredWith: { award: "emerald", count: 2 },
-    groupPv: 30_000,
-    reward: ["Une voiture"],
-    requirement: "Hold Master, sponsor 2 Emeralds, accumulate 30 000 PV",
-    detail: "Master package or above, two personally sponsored members at Emerald, and 30 000 PV. Reward: a car.",
-  },
-  {
-    id: "sapphire",
-    name: "Sapphire",
-    nameFr: "Sapphir",
-    stone: "#7B4FD6",
-    minPackage: "thumb",
-    networkPeople: 0,
-    legPv: 0,
-    cash: 0,
-    sponsoredWith: { award: "diamond", count: 4 },
-    groupPv: 65_000,
-    reward: ["Une maison"],
-    requirement: "Hold Infinity, sponsor 4 Diamonds, accumulate 65 000 PV",
-    detail: "Infinity package, four personally sponsored members at Diamond, and 65 000 PV. Reward: a house.",
-  },
+  ...LADDER.map((l): AwardRule => {
+    const pkg = l.minPackage ? PACKAGE_BY_ID[l.minPackage].name : null;
+    const h = l.holders!;
+    const who =
+      h.scope === "each_leg"
+        ? `${h.count} ${AWARD_NAME(h.award)} on the left and ${h.count} on the right`
+        : `${h.count} ${AWARD_NAME(h.award)}s in your downline`;
+    const volume = l.legPv ? `${fmt(l.legPv)} PV × 2 (left and right)` : `${fmt(l.totalPv!)} PV accumulated`;
+    return {
+      id: l.id,
+      name: l.name,
+      nameFr: l.nameFr,
+      distinction: l.distinction,
+      stone: l.stone,
+      tone: l.tone,
+      minPackage: l.minPackage,
+      networkPeople: 0,
+      legPv: l.legPv ?? 0,
+      totalPv: l.totalPv ?? 0,
+      holders: l.holders,
+      cash: 0,
+      value: l.value,
+      reward: l.reward,
+      requirement: `${pkg ? `Hold ${pkg}, ` : ""}${volume}, ${who}`,
+      detail: `${pkg ? `${pkg} package. ` : ""}${volume}${l.legPv ? "" : " — the two sides no longer need to balance"}, and ${who}. Reward: ${l.rewardEn}.`,
+    };
+  }),
 ];
 
 export const AWARD_BY_ID = Object.fromEntries(AWARDS.map((a) => [a.id, a])) as Record<

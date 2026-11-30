@@ -24,6 +24,7 @@ const TABS = [
   { id: "mutual", label: "Bonus d'entraide", types: ["MUTUAL_SUPPORT"] },
   { id: "star", label: "Star Bonus", types: ["AWARD"] },
   { id: "affiliate", label: "Commissions marketplace", types: ["AFFILIATE_COMMISSION"] },
+  { id: "stockist", label: "Bonus stockiste", types: ["STOCKIST"] },
   { id: "other", label: "Autres bonus", types: ["REGISTRATION", "ADJUSTMENT"] },
 ] as const satisfies readonly { id: string; label: string; types: readonly BonusType[] }[];
 
@@ -193,6 +194,11 @@ export default async function BonusPage({ searchParams }: { searchParams: Search
               </p>
             )}
           </div>
+        ) : tab.id === "stockist" ? (
+          <p className={ui.pageSub} style={{ margin: 0 }}>
+            Le bonus de votre niveau stockiste sur les produits déstockés, en attente jusqu&apos;à la confirmation de DHI.{" "}
+            <Link href="/dashboard/stockiste" className={ui.sectionLink}>Mon back office stockiste</Link>
+          </p>
         ) : tab.id === "affiliate" ? (
           <p className={ui.pageSub} style={{ margin: 0 }}>
             Partagez un produit de la marketplace avec votre lien. Vous touchez{" "}

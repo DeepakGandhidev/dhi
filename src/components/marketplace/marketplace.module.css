@@ -177,3 +177,24 @@
 .method { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--rule); background: #fff; cursor: pointer; font-size: var(--t-s); }
 .method:has(input:checked) { border-color: var(--emerald); background: var(--emerald-soft); }
 .method small { display: block; color: var(--text-muted); }
+
+/* PV badge on every product card, read from the live product so admin edits show. */
+.pvTag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffb627;
+  color: #171a3a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.05;
+  box-shadow: 0 4px 12px -4px rgba(23, 26, 58, 0.4);
+}
+.pvTag b { font-size: 16px; font-weight: 800; }

@@ -52,6 +52,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
     categoryName: catName.get(p.category) ?? p.category,
     image: p.images[0] ?? null,
     stock: p.stock,
+    pv: p.pv ?? 0,
     ...productPriceFor(p.price, me, rules),
     affiliateBps: p.affiliateBps ?? rules.affiliateBps,
     rating: reviews.get(p.slug) ?? { average: 0, count: 0 },

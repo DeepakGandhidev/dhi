@@ -44,6 +44,11 @@ function validate(body: Body) {
   if (sponsorCode && !/^DHI-[A-Z0-9]{4,10}$/.test(sponsorCode)) {
     errors.sponsorCode = "A sponsor code looks like DHI-K4M2PQ.";
   }
+  // Optional: the exact member to be placed under (from the genealogy tree).
+  const placementCode = typeof body.placementCode === "string" ? body.placementCode.trim().toUpperCase() : "";
+  if (placementCode && !/^DHI-[A-Z0-9]{4,10}$/.test(placementCode)) {
+    errors.sponsorCode = "That placement position is not valid.";
+  }
 
   return {
     errors,
@@ -56,6 +61,7 @@ function validate(body: Body) {
       packageId,
       sponsorLeg: leg as Leg,
       sponsorCode: sponsorCode || undefined,
+      placementCode: placementCode || undefined,
     },
   };
 }
@@ -116,6 +122,7 @@ export async function POST(request: Request) {
       packageId: value.packageId,
       sponsorLeg: value.sponsorLeg,
       sponsorCode: value.sponsorCode,
+      placementCode: value.placementCode,
     });
 
     // The member exists now. If the session cookie cannot be issued we still
@@ -138,7 +145,7 @@ export async function POST(request: Request) {
         placementParent: created.placementParent,
         position: created.position,
         depth: created.depth,
-        spilled: Boolean(value.sponsorCode) && created.placementParent !== value.sponsorCode,
+        spilled: Boolean(value.sponsorCode) && created.placementParent !== (value.placementCode ?? value.sponsorCode),
         status: created.status,
       },
       { status: 201 }

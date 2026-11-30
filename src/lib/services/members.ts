@@ -19,6 +19,11 @@ export type Registration = {
   packageId: PackageId;
   sponsorLeg: Leg;
   sponsorCode?: string;
+  /**
+   * Place under this member instead of at the top of the sponsor's leg. Must
+   * be the sponsor or someone in the sponsor's downline.
+   */
+  placementCode?: string;
 };
 
 /**
@@ -33,6 +38,12 @@ export async function registerMember(value: Registration) {
       .lean<{ memberCode: string; status: string }>();
     if (!sponsor || sponsor.status === "suspended") {
       throw new BusinessError("No member has that code. Check it with your sponsor.", 422, "sponsorCode");
+    }
+    if (value.placementCode && value.placementCode !== value.sponsorCode) {
+      const under = await Member.exists({ memberCode: value.placementCode, "lineage.m": value.sponsorCode });
+      if (!under) {
+        throw new BusinessError("That position is not in your sponsor's network.", 422, "sponsorCode");
+      }
     }
   } else {
     const rootExists = await Member.exists({ placementParent: { $type: "null" } });
@@ -53,7 +64,7 @@ export async function registerMember(value: Registration) {
   for (let attempt = 0; attempt < 25; attempt++) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, Math.random() * 40 * Math.min(attempt, 5)));
     const slot = value.sponsorCode
-      ? await findOpenSlot(value.sponsorCode, value.sponsorLeg)
+      ? await findOpenSlot(value.placementCode ?? value.sponsorCode, value.sponsorLeg)
       : { parent: null, position: null, depth: 0, lineage: [] };
 
     try {

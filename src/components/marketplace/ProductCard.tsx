@@ -15,6 +15,8 @@ export type CardProduct = {
   categoryName: string;
   image: string | null;
   stock: number;
+  /** Point value credited per unit. */
+  pv: number;
   price: number;
   discountBps: number;
   finalPrice: number;
@@ -30,6 +32,12 @@ export function ProductCard({ p, showCommission }: { p: CardProduct; showCommiss
       <Link href={`/marketplace/${p.slug}`} className={s.cardMedia} tabIndex={-1} aria-hidden="true">
         <ProductImage src={p.image} alt="" category={p.category} />
         {p.discountBps > 0 ? <span className={s.discountTag}>−{formatBps(p.discountBps)}</span> : null}
+        {p.pv > 0 ? (
+          <span className={s.pvTag}>
+            <b className="num">{String(p.pv).replace(".", ",")}</b>
+            PV
+          </span>
+        ) : null}
       </Link>
       <div className={s.cardBody}>
         <span className={s.cardCat}>{p.categoryName}</span>

@@ -87,7 +87,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
               {product.stock > 0 ? `${t.marketplace.inStock} · ${product.stock}` : t.marketplace.outOfStock}
             </Pill>
             <Pill tone="blue">{category?.name ?? product.category}</Pill>
-            {product.pv > 0 && me ? <Pill tone="purple">{formatPv(product.pv)}</Pill> : null}
+            {product.pv > 0 ? <Pill tone="purple">{formatPv(product.pv)}</Pill> : null}
           </div>
           <h1 className={s.infoTitle}>{product.name}</h1>
           {summary.count > 0 ? <Stars value={summary.average} count={summary.count} /> : <span className={ui.pageSub} style={{ margin: 0 }}>{t.empty.reviews}</span>}

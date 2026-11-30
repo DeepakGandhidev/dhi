@@ -181,8 +181,9 @@ describe("award evaluation", () => {
     active: true,
     activeNetwork: 0,
     weakerLegPv: 0,
-    groupPv: 0,
-    sponsoredWithAward: {},
+    totalLegPv: 0,
+    holdersLeft: {},
+    holdersRight: {},
     unlocked: {},
   };
   const t = (id: string) => rules.awards.find((a) => a.id === id)!;
@@ -210,33 +211,49 @@ describe("award evaluation", () => {
     expect(t("star").cash).toBe(100_000);
   });
 
-  it("Emerald lists each missing requirement separately", () => {
-    const r = evaluateAward(t("emerald"), { ...base, groupPv: 12_450 });
+  it("has the twelve levels in order, Star Bonus first", () => {
+    expect(rules.awards.map((a) => a.id)).toEqual([
+      "star", "silver", "platinum", "gold", "emerald", "sapphire", "diamond",
+      "manager", "divisional_manager", "protocol", "president", "shareholder",
+    ]);
+  });
+
+  it("Silver lists each missing requirement separately", () => {
+    const r = evaluateAward(t("silver"), { ...base, weakerLegPv: 9_000, holdersLeft: { star: 1 } });
     expect(r.requirements.map((x) => [x.kind, x.met])).toEqual([
       ["package", true],
-      ["sponsored", false],
-      ["pv", false],
+      ["legs", false],
+      ["holders", false],
     ]);
     expect(r.missingRequirements).toEqual([
-      "Parrainer personnellement 1 membre Star",
-      "Cumuler 2 550 PV supplémentaires",
+      "1 000 PV de plus sur votre jambe la plus faible",
+      "1 Star qualifié à droite",
     ]);
-    const pv = r.requirements[2];
-    if (pv.kind === "pv") expect(pv.ratio).toBeCloseTo(0.83, 2);
+    const ok = { ...base, weakerLegPv: 10_000, holdersLeft: { star: 1 }, holdersRight: { star: 1 } };
+    expect(evaluateAward(t("silver"), ok).eligible).toBe(true);
+    // Booster is below Premium.
+    expect(evaluateAward(t("silver"), { ...ok, packageId: "index" }).eligible).toBe(false);
   });
 
   it("locks an award whose package is not held", () => {
-    const r = evaluateAward(t("sapphire"), { ...base, packageId: "middle", groupPv: 70_000 });
+    const r = evaluateAward(t("emerald"), { ...base, packageId: "middle", weakerLegPv: 200_000 });
     expect(r.status).toBe("locked");
     expect(r.eligible).toBe(false);
   });
 
-  it("Diamond needs Middle, 2 Emeralds and 30 000 PV — all of them", () => {
-    const ok = { ...base, packageId: "middle" as const, groupPv: 30_000, sponsoredWithAward: { emerald: 2 } };
-    expect(evaluateAward(t("diamond"), ok).eligible).toBe(true);
-    expect(evaluateAward(t("diamond"), { ...ok, groupPv: 29_999 }).eligible).toBe(false);
-    expect(evaluateAward(t("diamond"), { ...ok, sponsoredWithAward: { emerald: 1 } }).eligible).toBe(false);
-    expect(evaluateAward(t("diamond"), { ...ok, packageId: "thumb" }).eligible).toBe(true);
+  it("Divisional Manager counts total PV unbalanced and 2 Managers anywhere", () => {
+    const ok = { ...base, packageId: "thumb" as const, totalLegPv: 5_000_000, holdersLeft: { manager: 2 } };
+    expect(evaluateAward(t("divisional_manager"), ok).eligible).toBe(true);
+    expect(evaluateAward(t("divisional_manager"), { ...ok, totalLegPv: 4_999_999 }).eligible).toBe(false);
+    expect(evaluateAward(t("divisional_manager"), { ...ok, holdersLeft: { manager: 1 } }).eligible).toBe(false);
+    expect(
+      evaluateAward(t("divisional_manager"), { ...ok, holdersLeft: { manager: 1 }, holdersRight: { manager: 1 } }).eligible
+    ).toBe(true);
+  });
+
+  it("Shareholder needs no package", () => {
+    const r = evaluateAward(t("shareholder"), { ...base, packageId: "little", totalLegPv: 100_000_000, holdersRight: { president: 2 } });
+    expect(r.eligible).toBe(true);
   });
 });
 

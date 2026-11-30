@@ -3,12 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentMember } from "@/lib/auth";
 import { Member } from "@/lib/models";
-import { getBinaryState, personalPv } from "@/lib/services/binary";
+import { getBinaryState } from "@/lib/services/binary";
 import { getGenerationStats, listGeneration, networkSummary, personalPvFor } from "@/lib/services/network";
 import { referralLink, siteOrigin } from "@/lib/origin";
 import { t } from "@/i18n/fr";
 import { formatDate, formatNumber, formatPv } from "@/lib/format";
-import { NetworkTree, type TreeNode } from "@/components/portal/NetworkTree";
+import { Genealogy } from "@/components/portal/Genealogy";
 import { LinkField, ShareButtons } from "@/components/portal/Share";
 import { EmptyState, GenerationBadge, PackageBadge, PageHead, Pager, ProgressBar, StatCard, StatusPill, ui } from "@/components/portal/ui";
 
@@ -27,15 +27,12 @@ export default async function NetworkPage({ searchParams }: { searchParams: Sear
   const page = Math.max(1, Number(sp.page) || 1);
   const rpage = Math.max(1, Number(sp.rpage) || 1);
 
-  const [summary, stats, binary, ownPv, origin, hasLeft, hasRight, sponsored, sponsoredTotal, sponsor, genList] =
+  const [summary, stats, binary, origin, sponsored, sponsoredTotal, sponsor, genList] =
     await Promise.all([
       networkSummary(me.memberCode),
       getGenerationStats(me.memberCode),
       getBinaryState(me.memberCode),
-      personalPv(me.memberCode),
       siteOrigin(),
-      Member.exists({ placementParent: me.memberCode, position: "left" }),
-      Member.exists({ placementParent: me.memberCode, position: "right" }),
       Member.find({ sponsorCode: me.memberCode })
         .sort({ createdAt: -1 })
         .skip((rpage - 1) * 10)
@@ -48,19 +45,6 @@ export default async function NetworkPage({ searchParams }: { searchParams: Sear
     ]);
   const sponsoredPv = await personalPvFor(sponsored.map((r) => r.memberCode));
 
-  const root: TreeNode = {
-    memberCode: me.memberCode,
-    fullName: me.fullName,
-    packageId: me.packageId,
-    position: null,
-    generation: 1,
-    status: me.status,
-    sponsorCode: me.sponsorCode ?? null,
-    createdAt: new Date(me.createdAt).toISOString(),
-    personalPv: ownPv,
-    hasLeft: Boolean(hasLeft),
-    hasRight: Boolean(hasRight),
-  };
   const invite = referralLink(origin, me.memberCode);
   const qs = (over: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
@@ -89,12 +73,8 @@ export default async function NetworkPage({ searchParams }: { searchParams: Sear
 
       {/* Tree */}
       <section className={ui.card}>
-        <h2 className={ui.sectionTitle}>Arbre binaire</h2>
-        {root.hasLeft || root.hasRight ? (
-          <NetworkTree root={root} maxGeneration={stats?.generationLimit ?? 8} />
-        ) : (
-          <EmptyState icon="network">{t.empty.network}</EmptyState>
-        )}
+        <h2 className={ui.sectionTitle}>Arbre généalogique (binaire)</h2>
+        <Genealogy viewerCode={me.memberCode} />
       </section>
 
       {/* Generations */}

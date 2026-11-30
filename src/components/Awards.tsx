@@ -25,7 +25,9 @@ export function Awards() {
           <div className={styles.body}>
             <div className={styles.head}>
               <h3 className={styles.name}>{a.name}</h3>
-              <span className={styles.ordinal}>Level {i + 1} of {AWARDS.length}</span>
+              <span className={styles.ordinal}>
+                {a.distinction} · Level {i + 1} of {AWARDS.length}
+              </span>
             </div>
             <p className={styles.req}>{a.requirement}</p>
             <p className={styles.detail}>{a.detail}</p>

@@ -81,6 +81,7 @@ need no migration.
 | ------------- | -------------------------------------------------------------- |
 | `/`           | Hero (the interactive package picker), products, rate matrix, binary calculator, generations, worked example |
 | `/packages`   | The five packages side by side, plus the full rate table        |
+| `/stockist`   | Stockist plan: five levels, renewal policy, support |
 | `/plan`       | Direct sponsorship, binary, generations, Star Bonus, discounts |
 | `/calculator` | Direct sponsorship and binary matching calculators              |
 | `/awards`     | Star → Emerald → Diamond → Sapphire                             |
@@ -253,3 +254,22 @@ All of these are single settings in `/admin` → Configuration or in [`plan.ts`]
 - Product photos are URLs entered in the admin; there is no upload storage.
 - Set `SITE_URL` (e.g. `https://dhi.example`) so shared referral and product
   links use the public domain.
+
+## Stockist plan
+
+- Office (admin → Stockistes) opens the account from the investment (level is
+  the highest one reached), records product deliveries and renews capital.
+- The stockist records destocking in their back office (`/dashboard/stockiste`),
+  only from stock they hold. Each destocking earns the level rate (5–14%) as a
+  pending STOCKIST bonus, paid when the office confirms it; a refusal cancels
+  the bonus and returns the products to stock.
+- Renewal threshold: Discovery / Essential / Primo Shop may destock 100 / 150 /
+  200% of their capital per cycle; then the capital must be renewed. Super Shop
+  and Wholesaler Shop are unlimited. Levels map one-to-one to categories.
+
+## Genealogy
+
+`/dashboard/reseau` shows the binary tree four levels deep from any member in
+your downline, with left/right head counts and PV, jumps to the bottom of the
+outer legs, search by code or name, and empty positions that open
+`/join?ref=<you>&under=<parent>&leg=<side>` to register exactly there.

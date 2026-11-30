@@ -4,6 +4,8 @@ import { activateMember } from "@/lib/services/members";
 import { getGenerationStats, getMemberGeneration, getNodeChildren, networkSummary } from "@/lib/services/network";
 import { groupPv, personalPv, releaseHeldPairs } from "@/lib/services/binary";
 import { calculateMemberAwards } from "@/lib/services/awards";
+import { getGenealogy, searchDownline } from "@/lib/services/genealogy";
+import { registerMember } from "@/lib/services/members";
 import { getWallet, reconcileWallet, requestPayout, setPayoutStatus } from "@/lib/services/wallet";
 import { withTx } from "@/lib/services/tx";
 import { closeDb, freshDb, getMember, join, joinActive, setRules } from "./helpers";
@@ -293,25 +295,80 @@ describe("generation stats and network", () => {
   });
 });
 
-describe("awards", () => {
-  it("unlocks Star from the active network and cascades Emerald to the sponsor", async () => {
-    await setRules({ awards: [{ id: "star", networkPeople: 2 }, { id: "emerald", groupPv: 100 }] });
-    const top = await joinActive(undefined, "left", "ring"); // 125 PV
-    const s = await joinActive(top, "left", "little");
-    await joinActive(s, "left", "little");
-    expect(await MemberAward.exists({ member: s, award: "star" })).toBeNull();
-    await joinActive(s, "right", "little");
+describe("genealogy tree", () => {
+  it("shows counts per leg, empty slots, jumps, and stays inside the viewer's downline", async () => {
+    const root = await joinActive(undefined, "left", "ring");
+    const a = await joinActive(root, "left", "little");
+    const b = await joinActive(root, "right", "little");
+    const c = await joinActive(root, "left", "little"); // spills under a, left
+    const g = await getGenealogy(root, root);
+    expect(g!.root.member).toMatchObject({ memberCode: root, left: 2, right: 1, pvLeft: 50, pvRight: 25 });
+    const [l, r] = g!.root.children;
+    expect(l.kind === "member" && l.member.memberCode).toBe(a);
+    expect(r.kind === "member" && r.member.memberCode).toBe(b);
+    if (r.kind === "member") expect(r.children[0]).toEqual({ kind: "empty", parent: b, position: "left" });
+    expect(g!.bottomLeft).toBe(c);
+    expect(g!.bottomRight).toBe(b);
+    expect(g!.up).toBeNull();
 
-    expect(await MemberAward.exists({ member: s, award: "star" })).not.toBeNull();
+    // A member sees their own branch and can go back up to themselves, never above.
+    expect(await getGenealogy(a, root)).toBeNull();
+    const fromA = await getGenealogy(root, a);
+    expect(fromA!.up).toBe(root);
+    expect((await getGenealogy(a, a))!.up).toBeNull();
+    expect((await searchDownline(root, "membre")).length).toBe(3);
+    expect(await searchDownline(a, b)).toEqual([]);
+  });
+
+  it("registers into the exact empty slot chosen on the tree", async () => {
+    const root = await joinActive(undefined, "left", "ring");
+    const a = await joinActive(root, "left", "little");
+    await joinActive(root, "right", "little");
+    const m = await registerMember({
+      fullName: "Placé",
+      phone: "+228 91 00 0001",
+      passwordHash: "x",
+      packageId: "little",
+      sponsorLeg: "right",
+      sponsorCode: root,
+      placementCode: a,
+    });
+    expect(m.placementParent).toBe(a);
+    expect(m.position).toBe("right");
+    expect(m.sponsorCode).toBe(root);
+    // Not allowed outside the sponsor's own network.
+    const other = await joinActive(a, "left", "little");
+    await expect(
+      registerMember({ fullName: "X", phone: "+228 91 00 0002", passwordHash: "x", packageId: "little", sponsorLeg: "left", sponsorCode: other, placementCode: root })
+    ).rejects.toThrow(/not in your sponsor/);
+  });
+});
+
+describe("awards", () => {
+  it("unlocks Star from the active network and cascades Silver up the placement line", async () => {
+    await setRules({ awards: [{ id: "star", networkPeople: 2 }, { id: "silver", legPv: 50 }] });
+    const top = await joinActive(undefined, "left", "ring");
+    const l = await joinActive(top, "left", "little");
+    const r = await joinActive(top, "right", "little");
+    await joinActive(l, "left", "little");
+    expect(await MemberAward.exists({ member: l, award: "star" })).toBeNull();
+    await joinActive(l, "right", "little");
+
+    expect(await MemberAward.exists({ member: l, award: "star" })).not.toBeNull();
     // The cash part of the Star reward is credited once, automatically.
-    const cash = await BonusEntry.find({ member: s, type: "AWARD" }).lean();
+    const cash = await BonusEntry.find({ member: l, type: "AWARD" }).lean();
     expect(cash.map((c) => [c.amount, c.status])).toEqual([[100_000, "approved"]]);
-    // top: Ring ✓, 1 sponsored Star ✓, group PV 125 + 75 ≥ 100 ✓
-    expect(await MemberAward.exists({ member: top, award: "emerald" })).not.toBeNull();
+    // A Star on the left only: no Silver yet.
+    expect(await MemberAward.exists({ member: top, award: "silver" })).toBeNull();
+
+    await joinActive(r, "left", "little");
+    await joinActive(r, "right", "little");
+    // top: Premium ✓, 75 PV on each leg ≥ 50 ✓, one Star left and one right ✓
+    expect(await MemberAward.exists({ member: top, award: "silver" })).not.toBeNull();
 
     const result = await calculateMemberAwards(top);
-    expect(result!.awards.find((a) => a.award === "emerald")!.status).toBe("unlocked");
-    expect(result!.awards.find((a) => a.award === "diamond")!.status).toBe("locked"); // needs Middle
+    expect(result!.awards.find((a) => a.award === "silver")!.status).toBe("unlocked");
+    expect(result!.awards.find((a) => a.award === "gold")!.status).toBe("locked"); // needs Master
   });
 
   it("unlocks Star on leg volume alone, without the people", async () => {

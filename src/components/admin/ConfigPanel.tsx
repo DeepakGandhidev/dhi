@@ -72,10 +72,10 @@ export function ConfigPanel() {
         const def = d.awards.find((x) => x.id === a.id)!;
         const x: Record<string, unknown> = { id: a.id };
         if (a.networkPeople !== def.networkPeople) x.networkPeople = a.networkPeople;
-        if (a.groupPv !== def.groupPv) x.groupPv = a.groupPv;
+        if (a.totalPv !== def.totalPv) x.totalPv = a.totalPv;
         if (a.legPv !== def.legPv) x.legPv = a.legPv;
         if (a.cash !== def.cash) x.cash = a.cash;
-        if (a.sponsoredWith && def.sponsoredWith && a.sponsoredWith.count !== def.sponsoredWith.count) x.sponsoredWith = { count: a.sponsoredWith.count };
+        if (a.holders && def.holders && a.holders.count !== def.holders.count) x.holders = { count: a.holders.count };
         return Object.keys(x).length > 1 ? x : null;
       })
       .filter(Boolean);
@@ -170,7 +170,7 @@ export function ConfigPanel() {
         <div className={ui.tableWrap}>
           <table className={ui.table}>
             <thead>
-              <tr><th>Award</th><th>Réseau actif</th><th>ou PV par branche</th><th>PV cumulés</th><th>Parrainés qualifiés</th><th>Espèces (FCFA)</th></tr>
+              <tr><th>Award</th><th>Réseau actif</th><th>PV par branche</th><th>PV total (G+D)</th><th>Membres qualifiés requis</th><th>Espèces (FCFA)</th></tr>
             </thead>
             <tbody>
               {r.awards.map((a, i) => {
@@ -181,11 +181,16 @@ export function ConfigPanel() {
                     <td><strong>{a.id}</strong></td>
                     <td>{input(a.networkPeople, (n) => upd({ networkPeople: n }), a.networkPeople !== def.networkPeople)}</td>
                     <td>{input(a.legPv, (n) => upd({ legPv: n }), a.legPv !== def.legPv)}</td>
-                    <td>{input(a.groupPv, (n) => upd({ groupPv: n }), a.groupPv !== def.groupPv)}</td>
+                    <td>{input(a.totalPv, (n) => upd({ totalPv: n }), a.totalPv !== def.totalPv)}</td>
                     <td>
-                      {a.sponsoredWith
-                        ? input(a.sponsoredWith.count, (n) => upd({ sponsoredWith: { ...a.sponsoredWith!, count: n } }), a.sponsoredWith.count !== def.sponsoredWith?.count)
-                        : "—"}
+                      {a.holders ? (
+                        <>
+                          {input(a.holders.count, (n) => upd({ holders: { ...a.holders!, count: n } }), a.holders.count !== def.holders?.count)}{" "}
+                          {a.holders.award} {a.holders.scope === "each_leg" ? "par côté" : "dans le réseau"}
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td>{input(a.cash, (n) => upd({ cash: n }), a.cash !== def.cash)}</td>
                   </tr>

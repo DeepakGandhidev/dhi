@@ -6,13 +6,11 @@ import { Icon } from "./Icon";
 import { ProgressBar, StatusPill } from "./ui";
 import s from "./AwardCard.module.css";
 
-const TONE = { star: "gold", emerald: "green", diamond: "blue", sapphire: "purple" } as const;
-
 /** One award: its gem, state, each requirement with its own bar, and the reward. */
 export function AwardCard({ result, generationLimit }: { result: AwardResult; generationLimit: number }) {
   const rule = AWARD_BY_ID[result.award];
   const unlocked = result.status === "unlocked";
-  const tone = TONE[result.award];
+  const tone = rule.tone;
 
   return (
     <article className={s.card} data-award={result.award} data-unlocked={unlocked}>
@@ -55,12 +53,14 @@ export function AwardCard({ result, generationLimit }: { result: AwardResult; ge
                         ? t.awards.pv
                         : r.kind === "legs"
                           ? t.awards.legs
-                          : `Parrainer ${r.required} ${AWARD_BY_ID[r.award].nameFr}`
+                          : holdersLabel(r.required, AWARD_BY_ID[r.award].nameFr, r.scope)
                   }
                   value={
                     r.kind === "network"
                       ? t.awards.network(r.current, r.required)
-                      : `${formatNumber(r.current)} / ${formatNumber(r.required)}${r.kind === "pv" || r.kind === "legs" ? " PV" : ""}`
+                      : r.kind === "holders" && r.scope === "each_leg"
+                        ? `G ${formatNumber(r.left)} · D ${formatNumber(r.right)} / ${formatNumber(r.required)}`
+                        : `${formatNumber(r.current)} / ${formatNumber(r.required)}${r.kind === "pv" || r.kind === "legs" ? " PV" : ""}`
                   }
                   ratio={r.ratio}
                 />
@@ -103,4 +103,10 @@ function Gem({ color, unlocked }: { color: string; unlocked: boolean }) {
       <polygon points="6,17 42,17 24,24" fill="rgba(255,255,255,.18)" />
     </svg>
   );
+}
+
+function holdersLabel(count: number, name: string, scope: "each_leg" | "downline") {
+  return scope === "each_leg"
+    ? `${count} ${name} à gauche et ${count} à droite`
+    : `${count} ${name} dans votre réseau`;
 }

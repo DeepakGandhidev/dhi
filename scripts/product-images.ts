@@ -87,9 +87,8 @@ ${label(p, 160, 218, 80, dark, 8, 15)}
 ${brand(206, 276, "#ffffff", 8)}`;
   }
 
-  const pvBadge = `<g transform="translate(322 118)"><circle r="34" fill="#ffb627"/><text y="-2" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="18" fill="#171a3a">${esc(String(p.pv).replace(".", ","))}</text><text y="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="12" fill="#171a3a">PV</text></g>`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="${esc(p.name)}">${bg}${body}${pvBadge}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="${esc(p.name)}">${bg}${body}</svg>\n`;
 }
 
 const dir = join(process.cwd(), "public", "products");

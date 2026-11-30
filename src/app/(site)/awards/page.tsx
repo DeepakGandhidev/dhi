@@ -7,7 +7,7 @@ import { AWARD_BY_ID, NETWORK_BELOW, STAR_LEG_PV, formatFcfa } from "@/lib/plan"
 export const metadata: Metadata = {
   title: "Awards",
   description:
-    "The DHI award levels — Star, Emerald, Diamond and Sapphire — what each one asks for and what it rewards.",
+    "The DHI award program — the Star Bonus, then Silver to Shareholder — what each level asks for and what it rewards.",
 };
 
 export default function AwardsPage() {
@@ -17,15 +17,19 @@ export default function AwardsPage() {
         <div className="shell">
           <div style={{ maxWidth: "58ch" }}>
             <h1 style={{ fontSize: "var(--t-2xl)", fontStretch: "85%", lineHeight: 0.95, marginBottom: "0.35em" }}>
-              Star, Emerald, Diamond, Sapphire
+              The DHI award program
             </h1>
             <p className="lede">
-              The Star bonus is paid automatically at either of two marks: {NETWORK_BELOW}{" "}
-              people in your lineage, or {STAR_LEG_PV.toLocaleString("en-US")} PV accumulated on
-              your left and on your right — one computer and{" "}
-              {formatFcfa(AWARD_BY_ID.star.cash)} in cash. Emerald, Diamond and Sapphire then ask for a bigger package,
-              personally sponsored members who already hold the award below, and accumulated PV
-              — a motorcycle, a car, then a house.
+              Reach excellence, achieve your greatest dreams. It starts with the Star Bonus, paid
+              automatically at either of two marks: {NETWORK_BELOW} people in your downline, or{" "}
+              {STAR_LEG_PV.toLocaleString("en-US")} PV on your left and on your right — a laptop and{" "}
+              {formatFcfa(AWARD_BY_ID.star.cash)} in cash.
+            </p>
+            <p className="lede">
+              From Silver to Manager, each level asks for a package, balanced PV on both legs, and
+              one member who already holds the level below on your left and one on your right. From
+              Divisional Manager on, your PV no longer has to balance between the two sides: you need
+              the total, and two members holding the level below anywhere in your network.
             </p>
           </div>
         </div>

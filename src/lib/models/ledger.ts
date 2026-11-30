@@ -1,6 +1,7 @@
 import mongoose, { Schema, models, model } from "mongoose";
 import type { Leg } from "./member";
 import { isPv } from "../money";
+import { AWARD_IDS, type AwardId } from "../plan";
 
 /**
  * The financial record. Entries here are append-only: a mistake is corrected
@@ -140,6 +141,7 @@ export const BONUS_TYPES = [
   "FAST_CUMULATION",
   "AFFILIATE_COMMISSION",
   "AWARD",
+  "STOCKIST",
   "ADJUSTMENT",
 ] as const;
 export type BonusType = (typeof BONUS_TYPES)[number];
@@ -160,7 +162,7 @@ export interface BonusEntryDoc {
   pv: number; // the volume the bonus was computed on
   rateBps: number;
   status: BonusStatus;
-  sourceType: "member" | "order" | "binary_match" | "milestone" | "admin" | "bonus";
+  sourceType: "member" | "order" | "binary_match" | "milestone" | "admin" | "bonus" | "stockist";
   sourceId: string;
   fromMember?: string | null;
   generation?: number | null;
@@ -183,7 +185,7 @@ const BonusEntrySchema = new Schema<BonusEntryDoc>(
     status: { type: String, enum: BONUS_STATUSES, required: true },
     sourceType: {
       type: String,
-      enum: ["member", "order", "binary_match", "milestone", "admin", "bonus"],
+      enum: ["member", "order", "binary_match", "milestone", "admin", "bonus", "stockist"],
       required: true,
     },
     sourceId: { type: String, required: true },
@@ -280,7 +282,7 @@ export const Payout =
 
 export interface MemberAwardDoc {
   member: string;
-  award: "star" | "emerald" | "diamond" | "sapphire";
+  award: AwardId;
   unlockedAt: Date;
   /** Snapshot of the figures that qualified the member. */
   evidence: Record<string, unknown>;
@@ -292,7 +294,7 @@ export interface MemberAwardDoc {
 const MemberAwardSchema = new Schema<MemberAwardDoc>(
   {
     member: { type: String, required: true },
-    award: { type: String, enum: ["star", "emerald", "diamond", "sapphire"], required: true },
+    award: { type: String, enum: [...AWARD_IDS], required: true },
     unlockedAt: { type: Date, default: Date.now },
     evidence: { type: Schema.Types.Mixed, default: {} },
     rewardStatus: { type: String, enum: ["to_deliver", "delivered"], default: "to_deliver" },

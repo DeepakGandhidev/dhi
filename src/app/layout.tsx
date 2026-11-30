@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     template: "%s · DHI International",
   },
   description:
-    "The DHI compensation plan: five membership packages, sponsorship commission across up to ten generations, a 25 PV binary with a matching bonus, and awards from Star to Sapphire. 1 PV = 500 FCFA.",
+    "The DHI compensation plan: five membership packages, sponsorship commission across up to ten generations, a 25 PV binary with a matching bonus, and awards from the Star Bonus to Shareholder. 1 PV = 500 FCFA.",
   openGraph: {
     title: "DHI International",
     description:

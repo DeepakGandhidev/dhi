@@ -24,6 +24,7 @@ const FILTERS: { id: string; label: string }[] = [
   { id: "UPGRADE", label: "Upgrade" },
   { id: "MUTUAL_SUPPORT", label: "Entraide" },
   { id: "AWARD", label: "Star Bonus et Awards" },
+  { id: "STOCKIST", label: "Stockiste" },
   { id: "AFFILIATE_COMMISSION", label: "Commissions" },
   { id: "PAYOUT", label: "Retraits" },
 ];
@@ -79,6 +80,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
             <dd>{formatFcfa(byType("MUTUAL_SUPPORT"))}</dd>
             <dt>Star Bonus et Awards</dt>
             <dd>{formatFcfa(byType("AWARD"))}</dd>
+            <dt>Bonus stockiste</dt>
+            <dd>{formatFcfa(byType("STOCKIST"))}</dd>
             <dt>Commissions marketplace</dt>
             <dd>{formatFcfa(byType("AFFILIATE_COMMISSION"))}</dd>
             <dt>Autres bonus</dt>

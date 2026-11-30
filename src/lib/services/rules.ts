@@ -55,10 +55,12 @@ export type AwardThresholds = {
   networkPeople: number;
   /** PV on each leg; an alternative to `networkPeople` when both are set. */
   legPv: number;
+  /** PV on both legs together, unbalanced (Divisional Manager and above). */
+  totalPv: number;
   /** FCFA credited to the wallet when the award unlocks. */
   cash: number;
-  sponsoredWith: { award: AwardId; count: number } | null;
-  groupPv: number;
+  /** Award holders required below the member, on each leg or anywhere. */
+  holders: { award: AwardId; count: number; scope: "each_leg" | "downline" } | null;
   reward: string[];
 };
 
@@ -121,9 +123,9 @@ export function defaultRules(): Rules {
       networkPeople: a.networkPeople,
       legPv: a.legPv,
       cash: a.cash,
-      sponsoredWith: a.sponsoredWith,
-      groupPv: a.groupPv,
-      reward: a.reward,
+      totalPv: a.totalPv,
+      holders: a.holders ? { ...a.holders } : null,
+      reward: [...a.reward],
     })),
     minPayout: 5_000,
     autoship: { ...AUTOSHIP },
@@ -203,11 +205,11 @@ export function mergeRules(base: Rules, overrides: Record<string, unknown>): Rul
       if (!target) continue;
       if (a.networkPeople !== undefined)
         target.networkPeople = wholePositive(a.networkPeople, `${a.id} network`);
-      if (a.groupPv !== undefined) target.groupPv = wholePositive(a.groupPv, `${a.id} PV`);
+      if (a.totalPv !== undefined) target.totalPv = wholePositive(a.totalPv, `${a.id} total PV`);
       if (a.legPv !== undefined) target.legPv = wholePositive(a.legPv, `${a.id} leg PV`);
       if (a.cash !== undefined) target.cash = wholePositive(a.cash, `${a.id} cash`);
-      if (a.sponsoredWith?.count !== undefined && target.sponsoredWith)
-        target.sponsoredWith.count = wholePositive(a.sponsoredWith.count, `${a.id} sponsored`);
+      if (a.holders?.count !== undefined && target.holders)
+        target.holders.count = Math.max(1, wholePositive(a.holders.count, `${a.id} holders`));
       if (Array.isArray(a.reward)) target.reward = a.reward.map(String).slice(0, 6);
     }
   }

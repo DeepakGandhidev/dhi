@@ -32,11 +32,15 @@ export function JoinForm() {
   // still checks the code against a real member before using it.
   const ref = params.get("ref")?.trim().toUpperCase() ?? "";
   const referral = /^DHI-[A-Z0-9]{4,10}$/.test(ref) ? ref : "";
+  // From an empty slot in the genealogy tree: /join?ref=SPONSOR&under=PARENT&leg=right
+  const underParam = params.get("under")?.trim().toUpperCase() ?? "";
+  const under = referral && /^DHI-[A-Z0-9]{4,10}$/.test(underParam) ? underParam : "";
+  const legParam = params.get("leg");
   const initial: PackageId =
     preselected && preselected in PACKAGE_BY_ID ? (preselected as PackageId) : "ring";
 
   const [packageId, setPackageId] = useState<PackageId>(initial);
-  const [leg, setLeg] = useState<"left" | "right">("left");
+  const [leg, setLeg] = useState<"left" | "right">(legParam === "right" ? "right" : "left");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -75,6 +79,7 @@ export function JoinForm() {
       password: String(data.get("password") ?? ""),
       packageId,
       leg,
+      placementCode: under,
     };
 
     try {
@@ -337,7 +342,9 @@ export function JoinForm() {
           <span>
             {isFirstMember
               ? "Top of the tree"
-              : `${leg === "left" ? "Left leg" : "Right leg"}, first open slot`}
+              : under
+                ? `${leg === "left" ? "Left" : "Right"} of ${under}`
+                : `${leg === "left" ? "Left leg" : "Right leg"}, first open slot`}
           </span>
         </div>
 

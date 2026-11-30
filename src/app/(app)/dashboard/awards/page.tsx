@@ -65,8 +65,8 @@ export default async function AwardsPage() {
             <dd>{formatPv(pv)}</dd>
           </div>
           <div>
-            <dt>PV de groupe</dt>
-            <dd>{formatPv(result?.inputs.groupPv ?? 0)}</dd>
+            <dt>PV gauche + droite</dt>
+            <dd>{formatPv(result?.inputs.totalLegPv ?? 0)}</dd>
           </div>
           <div>
             <dt>{t.stats.generations}</dt>

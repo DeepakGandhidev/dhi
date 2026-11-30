@@ -2,7 +2,6 @@ import type { ClientSession } from "mongoose";
 import { BinaryVolume, Member, MemberAward, type MemberDoc } from "../models";
 import { AWARD_BY_ID, PACKAGE_BY_ID, PACKAGE_RANK, formatFcfa, type AwardId, type PackageId } from "../plan";
 import { recordBonus } from "./wallet";
-import { groupPv } from "./binary";
 import { downlineFilter } from "./network";
 import { notify } from "./notifications";
 import { getRules, type AwardThresholds, type Rules } from "./rules";
@@ -19,14 +18,22 @@ export type Requirement =
   | { kind: "network"; met: boolean; current: number; required: number; ratio: number; either?: boolean }
   /** PV accumulated on the weaker leg, against the figure needed on each leg. */
   | { kind: "legs"; met: boolean; current: number; required: number; ratio: number; either?: boolean }
+  /**
+   * Award holders below the member. For "each_leg", `current` is the weaker
+   * side's count and `left`/`right` give both.
+   */
   | {
-      kind: "sponsored";
+      kind: "holders";
       met: boolean;
       award: AwardId;
+      scope: "each_leg" | "downline";
       current: number;
       required: number;
       ratio: number;
+      left: number;
+      right: number;
     }
+  /** PV on both legs together, unbalanced. */
   | { kind: "pv"; met: boolean; current: number; required: number; ratio: number };
 
 export type AwardStatus = "unlocked" | "eligible" | "in_progress" | "locked";
@@ -48,9 +55,11 @@ export type AwardInputs = {
   activeNetwork: number;
   /** Lifetime PV on the weaker of the two legs. */
   weakerLegPv: number;
-  groupPv: number;
-  /** For each award, how many personally sponsored members hold it. */
-  sponsoredWithAward: Partial<Record<AwardId, number>>;
+  /** Lifetime PV on both legs together. */
+  totalLegPv: number;
+  /** For each award, how many members on the left / right leg hold it. */
+  holdersLeft: Partial<Record<AwardId, number>>;
+  holdersRight: Partial<Record<AwardId, number>>;
   unlocked: Partial<Record<AwardId, Date>>;
 };
 
@@ -102,34 +111,44 @@ export function evaluateAward(t: AwardThresholds, input: AwardInputs): AwardResu
       `${fr(t.networkPeople - input.activeNetwork)} personnes actives de plus, ou ${fr(t.legPv - input.weakerLegPv)} PV de plus sur votre jambe la plus faible`
     );
   }
-  if (t.sponsoredWith) {
-    const current = input.sponsoredWithAward[t.sponsoredWith.award] ?? 0;
-    const met = current >= t.sponsoredWith.count;
+  if (t.holders) {
+    const h = t.holders;
+    const left = input.holdersLeft[h.award] ?? 0;
+    const right = input.holdersRight[h.award] ?? 0;
+    const current = h.scope === "each_leg" ? Math.min(left, right) : left + right;
+    const met = current >= h.count;
     requirements.push({
-      kind: "sponsored",
+      kind: "holders",
       met,
-      award: t.sponsoredWith.award,
+      award: h.award,
+      scope: h.scope,
       current,
-      required: t.sponsoredWith.count,
-      ratio: ratio(current, t.sponsoredWith.count),
+      required: h.count,
+      ratio: ratio(current, h.count),
+      left,
+      right,
     });
     if (!met) {
-      const left = t.sponsoredWith.count - current;
-      missing.push(
-        `Parrainer personnellement ${left} membre${left > 1 ? "s" : ""} ${AWARD_BY_ID[t.sponsoredWith.award].nameFr}`
-      );
+      const name = AWARD_BY_ID[h.award].nameFr;
+      if (h.scope === "each_leg") {
+        const need = [left < h.count ? "à gauche" : null, right < h.count ? "à droite" : null].filter(Boolean).join(" et ");
+        missing.push(`${h.count} ${name} qualifié${h.count > 1 ? "s" : ""} ${need}`);
+      } else {
+        const n = h.count - current;
+        missing.push(`${n} ${name} de plus dans votre réseau`);
+      }
     }
   }
-  if (t.groupPv > 0) {
-    const met = input.groupPv >= t.groupPv;
+  if (t.totalPv > 0) {
+    const met = input.totalLegPv >= t.totalPv;
     requirements.push({
       kind: "pv",
       met,
-      current: input.groupPv,
-      required: t.groupPv,
-      ratio: ratio(input.groupPv, t.groupPv),
+      current: input.totalLegPv,
+      required: t.totalPv,
+      ratio: ratio(input.totalLegPv, t.totalPv),
     });
-    if (!met) missing.push(`Cumuler ${fr(t.groupPv - input.groupPv)} PV supplémentaires`);
+    if (!met) missing.push(`Cumuler ${fr(t.totalPv - input.totalLegPv)} PV supplémentaires`);
   }
 
   const isEither = (r: Requirement) => "either" in r && r.either === true;
@@ -179,25 +198,27 @@ export async function loadAwardInputs(
   const activeNetwork = await Member.countDocuments(
     downlineFilter(member, { levels: rules.binaryDepth, activeOnly: true })
   ).session(session ?? null);
-  const pv = await groupPv(memberCode, session);
   const legs = await BinaryVolume.findOne({ member: memberCode })
     .select("totalLeft totalRight")
     .session(session ?? null)
     .lean<{ totalLeft: number; totalRight: number }>();
 
-  const sponsoredCodes = (
-    await Member.find({ sponsorCode: memberCode, status: "active" })
-      .select("memberCode")
-      .session(session ?? null)
-      .lean<{ memberCode: string }[]>()
-  ).map((m) => m.memberCode);
-
-  const sponsoredAwards = sponsoredCodes.length
-    ? await MemberAward.aggregate([
-        { $match: { member: { $in: sponsoredCodes } } },
-        { $group: { _id: "$award", n: { $sum: 1 } } },
-      ]).session(session ?? null)
-    : [];
+  // Award holders on each side of the placement tree, at any depth.
+  const holdersOn = async (leg: "left" | "right") => {
+    const codes = (
+      await Member.find(downlineFilter(member, { leg }))
+        .select("memberCode")
+        .session(session ?? null)
+        .lean<{ memberCode: string }[]>()
+    ).map((m) => m.memberCode);
+    if (codes.length === 0) return {};
+    const rows = await MemberAward.aggregate<{ _id: AwardId; n: number }>([
+      { $match: { member: { $in: codes } } },
+      { $group: { _id: "$award", n: { $sum: 1 } } },
+    ]).session(session ?? null);
+    return Object.fromEntries(rows.map((r) => [r._id, r.n])) as Partial<Record<AwardId, number>>;
+  };
+  const [holdersLeft, holdersRight] = await Promise.all([holdersOn("left"), holdersOn("right")]);
   const own = await MemberAward.find({ member: memberCode })
     .session(session ?? null)
     .lean();
@@ -207,8 +228,9 @@ export async function loadAwardInputs(
     active: member.status === "active",
     activeNetwork,
     weakerLegPv: Math.max(0, Math.min(legs?.totalLeft ?? 0, legs?.totalRight ?? 0)),
-    groupPv: pv,
-    sponsoredWithAward: Object.fromEntries(sponsoredAwards.map((a) => [a._id, a.n])),
+    totalLegPv: Math.max(0, (legs?.totalLeft ?? 0) + (legs?.totalRight ?? 0)),
+    holdersLeft,
+    holdersRight,
     unlocked: Object.fromEntries(own.map((a) => [a.award, a.unlockedAt])),
   };
 }
@@ -230,7 +252,7 @@ export function gradeOf(awards: AwardResult[]): AwardId | null {
 
 /**
  * Unlocks every award the member now qualifies for. An unlock can qualify
- * their sponsor for the next award up, so the sponsor is evaluated next.
+ * the members above for the next award up, so they are evaluated next.
  */
 export async function evaluateAndUnlock(
   memberCode: string,
@@ -286,11 +308,15 @@ export async function evaluateAndUnlock(
   }
 
   if (unlocked.length > 0 && hops < 12) {
+    // Higher awards count holders on each side of the placement tree, so
+    // every member above this one may now qualify, nearest first.
     const me = await Member.findOne({ memberCode })
-      .select("sponsorCode")
+      .select("lineage")
       .session(session)
-      .lean<{ sponsorCode?: string | null }>();
-    if (me?.sponsorCode) await evaluateAndUnlock(me.sponsorCode, session, hops + 1);
+      .lean<{ lineage: { m: string }[] }>();
+    for (const step of [...(me?.lineage ?? [])].reverse()) {
+      await evaluateAndUnlock(step.m, session, hops + 1);
+    }
   }
   return unlocked;
 }

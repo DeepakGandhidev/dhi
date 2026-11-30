@@ -22,6 +22,7 @@ export const PRIMARY: Item[] = [
 export const SECONDARY: Item[] = [
   { href: "/dashboard/autoship", label: "Auto Ship", icon: "refresh" },
   { href: "/dashboard/awards", label: t.nav.awards, icon: "trophy" },
+  { href: "/dashboard/stockiste", label: "Stockiste", icon: "box" },
   { href: "/dashboard/affiliation", label: t.nav.affiliate, icon: "share" },
   { href: "/dashboard/commandes", label: t.nav.orders, icon: "receipt" },
   { href: "/dashboard/notifications", label: t.nav.notifications, icon: "bell" },

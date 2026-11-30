@@ -12,6 +12,7 @@ import { ProductsPanel } from "./ProductsPanel";
 import { ReviewsPanel, AwardsPanel } from "./QueuesPanels";
 import { ConfigPanel } from "./ConfigPanel";
 import { LedgerPanel } from "./LedgerPanel";
+import { StockistsPanel } from "./StockistsPanel";
 
 const TABS = [
   { id: "overview", label: "Vue d'ensemble" },
@@ -21,6 +22,7 @@ const TABS = [
   { id: "products", label: "Produits" },
   { id: "reviews", label: "Avis" },
   { id: "awards", label: "Awards" },
+  { id: "stockists", label: "Stockistes" },
   { id: "ledger", label: "Registre" },
   { id: "config", label: "Configuration" },
 ] as const;
@@ -99,6 +101,7 @@ export function AdminConsole() {
       {tab === "products" ? <ProductsPanel /> : null}
       {tab === "reviews" ? <ReviewsPanel /> : null}
       {tab === "awards" ? <AwardsPanel onInspect={openLedger} /> : null}
+      {tab === "stockists" ? <StockistsPanel onInspect={openLedger} /> : null}
       {tab === "ledger" ? <LedgerPanel initial={inspect} /> : null}
       {tab === "config" ? <ConfigPanel /> : null}
     </div>

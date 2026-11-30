@@ -118,10 +118,10 @@ export default async function DashboardHome() {
                   ) : (
                     <ProgressBar
                       key={r.kind}
-                      label={r.kind === "network" ? "Réseau actif" : r.kind === "pv" ? t.awards.pv : r.kind === "legs" ? `${t.awards.or} ${t.awards.legs}` : t.awards.sponsored(AWARD_BY_ID[r.award].nameFr)}
+                      label={r.kind === "network" ? "Réseau actif" : r.kind === "pv" ? t.awards.pv : r.kind === "legs" ? `${"either" in r && r.either ? `${t.awards.or} ` : ""}${t.awards.legs}` : t.awards.sponsored(AWARD_BY_ID[r.award].nameFr, r.scope)}
                       value={`${formatNumber(r.current)} / ${formatNumber(r.required)}`}
                       ratio={r.ratio}
-                      tone={nextAward.award === "sapphire" ? "purple" : "gold"}
+                      tone={AWARD_BY_ID[nextAward.award].tone === "purple" ? "purple" : "gold"}
                     />
                   )
                 )}
