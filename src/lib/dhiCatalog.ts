@@ -70,7 +70,7 @@ export const DHI_PRODUCTS: DhiProduct[] = [
   P(4, "NaturaGuard+", 20_000, 10, "30 gélules", { photo: true }),
   P(5, "Moving Coffee", 12_000, 10, "15 sachets", { ...TEA, image: "pouch", photo: true }),
   P(6, "Colon Cleaner", 10_000, 10, "150 grammes", { image: "box", photo: true }),
-  P(7, "Active Cellular", 25_000, 15, "15 sachets"),
+  P(7, "Active Cellular", 25_000, 15, "15 sachets", { photo: true }),
   P(8, "Vitality", 35_000, 30, "30 sachets", { photo: true }),
   P(9, "Vita-Heart", 25_600, 25, "60 gélules", { photo: true }),
   P(10, "D-Young", 15_000, 12, "60 gélules", { photo: true }),
