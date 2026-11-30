@@ -66,20 +66,20 @@ const TEA = { category: "thes-et-cafe" as const, image: "box" as const };
 export const DHI_PRODUCTS: DhiProduct[] = [
   P(1, "Cleaner", 2_000, 1.5, "100 grammes", { category: "soins", image: "tube", photo: true }),
   P(2, "Inner Purity", 13_000, 10, "60 gélules"),
-  P(3, "Aqua 14", 13_000, 10, "150 ml"),
-  P(4, "NaturaGuard+", 20_000, 10, "30 gélules"),
+  P(3, "Aqua 14", 13_000, 10, "150 ml", { photo: true }),
+  P(4, "NaturaGuard+", 20_000, 10, "30 gélules", { photo: true }),
   P(5, "Moving Coffee", 12_000, 10, "15 sachets", { ...TEA, image: "pouch", photo: true }),
-  P(6, "Colon Cleaner", 10_000, 10, "150 grammes", { image: "box" }),
+  P(6, "Colon Cleaner", 10_000, 10, "150 grammes", { image: "box", photo: true }),
   P(7, "Active Cellular", 25_000, 15, "15 sachets"),
   P(8, "Vitality", 35_000, 30, "30 sachets", { photo: true }),
-  P(9, "Vita-Heart", 25_600, 25, "60 gélules"),
+  P(9, "Vita-Heart", 25_600, 25, "60 gélules", { photo: true }),
   P(10, "D-Young", 15_000, 12, "60 gélules", { photo: true }),
-  P(11, "MDS Care", 20_000, 15, "60 gélules"),
+  P(11, "MDS Care", 20_000, 15, "60 gélules", { photo: true }),
   P(12, "Eagle Eyes", 25_000, 15, "60 gélules", { photo: true }),
-  P(13, "Erecmax", 15_000, 12, "60 gélules"),
-  P(14, "Stability", 15_000, 12, "60 gélules"),
+  P(13, "Erecmax", 15_000, 12, "60 gélules", { photo: true }),
+  P(14, "Stability", 15_000, 12, "60 gélules", { photo: true }),
   P(15, "Hemato+", 18_000, 13, "30 gélules", { slug: "hemato", photo: true }),
-  P(16, "Hemodigesti", 12_000, 10, "30 gélules", { slug: "hemo-digesti" }),
+  P(16, "Hemodigesti", 12_000, 10, "30 gélules", { slug: "hemo-digesti", photo: true }),
   P(17, "Palu-Cure", 5_000, 3, "10 sachets", { ...TEA, slug: "palucure", photo: true }),
   P(18, "Anti-Anémie", 5_000, 3, "10 sachets", { image: "box", photo: true }),
   P(19, "Thé Ventre Réduit", 5_000, 3, "12 sachets", { ...TEA, photo: true }),
@@ -91,9 +91,9 @@ export const DHI_PRODUCTS: DhiProduct[] = [
   P(25, "Base Forte", 30_000, 20, "20 sachets", { image: "box", photo: true }),
   P(26, "Cellule Beta+", 30_000, 20, "20 sachets", { image: "box", slug: "cellule-beta", photo: true }),
   P(27, "Sino Rhinite", 15_000, 10, "100 ml", { photo: true }),
-  P(28, "FertiKing", 15_000, 10, "60 gélules"),
-  P(29, "Fertiqueen", 15_000, 10, "60 gélules"),
-  P(30, "Prosta Easy", 15_000, 12, "60 gélules"),
+  P(28, "FertiKing", 15_000, 10, "60 gélules", { photo: true }),
+  P(29, "Fertiqueen", 15_000, 10, "60 gélules", { photo: true }),
+  P(30, "Prosta Easy", 15_000, 12, "60 gélules", { photo: true }),
 ];
 
 /**
@@ -185,6 +185,15 @@ export async function seedDhiCatalog() {
     );
   }
   await applyPriceList();
+
+  // New packshots: replace the drawn placeholder, never a photo the office uploaded.
+  for (const p of DHI_PRODUCTS) {
+    if (!p.photo) continue;
+    await Product.updateOne(
+      { slug: p.slug, images: [`/products/${p.slug}.svg`] },
+      { $set: { images: [productImagePath(p.slug)] } }
+    );
+  }
 
   // Products loaded before descriptions existed: fill in the untouched placeholder only.
   for (const p of DHI_PRODUCTS) {

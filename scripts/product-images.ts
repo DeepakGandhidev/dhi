@@ -93,5 +93,5 @@ ${brand(206, 276, "#ffffff", 8)}`;
 
 const dir = join(process.cwd(), "public", "products");
 mkdirSync(dir, { recursive: true });
-DHI_PRODUCTS.forEach((p, i) => writeFileSync(join(dir, `${p.slug}.svg`), draw(p, i)));
+DHI_PRODUCTS.forEach((p, i) => !p.photo && writeFileSync(join(dir, `${p.slug}.svg`), draw(p, i)));
 console.log(`${DHI_PRODUCTS.length} images written to public/products/`);
