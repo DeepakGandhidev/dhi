@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { t } from "@/i18n/fr";
-import { PACKAGES } from "@/lib/plan";
+import { PACKAGES, STOCKIST_BY_ID, type StockistLevelId } from "@/lib/plan";
 import { formatDate, formatFcfa } from "@/lib/format";
 import { EmptyState, Notice, StatusPill, ui } from "@/components/portal/ui";
 import { adminFetch, useAdminData } from "./useAdmin";
@@ -10,7 +10,8 @@ import { adminFetch, useAdminData } from "./useAdmin";
 type Order = {
   _id: string;
   number: string;
-  kind: "marketplace" | "upgrade";
+  kind: "marketplace" | "upgrade" | "stockist";
+  stockist?: { level: StockistLevelId; center: string; city: string; renewal: boolean } | null;
   packageId?: string | null;
   fromPackage?: string | null;
   pvTotal: number;
@@ -121,7 +122,13 @@ export function OrdersPanel() {
                     </div>
                   </td>
                   <td className={ui.rowMeta}>
-                    {o.kind === "upgrade" ? (
+                    {o.kind === "stockist" && o.stockist ? (
+                      <div>
+                        <strong>{o.stockist.renewal ? "Renouvellement stockiste" : "Plan stockiste"}</strong> :{" "}
+                        {STOCKIST_BY_ID[o.stockist.level]?.nameFr} · {o.stockist.center}
+                        {o.stockist.city ? `, ${o.stockist.city}` : ""}
+                      </div>
+                    ) : o.kind === "upgrade" ? (
                       <div>
                         <strong>Changement de pack</strong> : {PKG_NAME[o.fromPackage ?? ""] ?? o.fromPackage} →{" "}
                         {PKG_NAME[o.packageId ?? ""] ?? o.packageId} (+{o.pvTotal} PV)
@@ -141,7 +148,7 @@ export function OrdersPanel() {
                     </div>
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
-                    {(o.kind === "upgrade" ? (o.status === "pending" ? NEXT.pending : []) : NEXT[o.status] ?? []).map((n) => (
+                    {(o.kind !== "marketplace" ? (o.status === "pending" ? NEXT.pending : []) : NEXT[o.status] ?? []).map((n) => (
                       <button key={n.to} className={`${ui.btn} ${ui.btnSmall} ${n.danger ? ui.btnGhost : ""}`} style={{ marginRight: 4 }} onClick={() => move(o, n.to)}>
                         {n.label}
                       </button>

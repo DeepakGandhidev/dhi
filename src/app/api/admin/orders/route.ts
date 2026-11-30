@@ -11,7 +11,7 @@ export const GET = route(async (request) => {
   const url = new URL(request.url);
   const page = intParam(url.searchParams.get("page"), 1);
   const perPage = intParam(url.searchParams.get("perPage"), 25, 100);
-  const filter: Record<string, unknown> = { kind: { $in: ["marketplace", "upgrade"] } };
+  const filter: Record<string, unknown> = { kind: { $in: ["marketplace", "upgrade", "stockist"] } };
   const status = url.searchParams.get("status");
   if (status && (ORDER_STATUSES as readonly string[]).includes(status)) filter.status = status;
   const q = url.searchParams.get("q")?.trim().toUpperCase();

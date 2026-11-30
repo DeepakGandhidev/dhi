@@ -5,7 +5,7 @@ import { STOCKIST_LEVELS, STOCKIST_SUPPORT, formatFcfa } from "@/lib/plan";
 export const metadata: Metadata = {
   title: "Stockist plan",
   description:
-    "The DHI stockist plan: five levels from 5 000 000 to 460 000 000 FCFA, a 5 % to 14 % bonus on destocked products, capital renewal and high-level support.",
+    "The DHI stockist plan: run a DHI Stockist Centre where members collect what they buy. Five plans from 5 000 000 to 460 000 000 FCFA, 5 % to 14 % of the PV of every product handed over.",
 };
 
 const cell: React.CSSProperties = { padding: "12px 14px", borderTop: "1px solid var(--rule, #e3e6f0)", textAlign: "left" };
@@ -21,8 +21,9 @@ export default function StockistPage() {
               Stockist plan
             </h1>
             <p className="lede">
-              Grow your business, build your success. Invest in DHI stock, run your own DHI shop, and
-              earn the bonus of your level on every product you destock. Together, we go further.
+              Grow your business, build your success. Open your own DHI Stockist Centre: members collect
+              the products they bought online at your shop, and you earn a percentage of the PV of every
+              product you hand over. Together, we go further.
             </p>
           </div>
         </div>
@@ -39,7 +40,7 @@ export default function StockistPage() {
                   <th style={cell}>Level</th>
                   <th style={cell}>Category</th>
                   <th style={num}>Investment</th>
-                  <th style={num}>Bonus</th>
+                  <th style={num}>Commission on PV</th>
                   <th style={cell}>Capital renewal</th>
                 </tr>
               </thead>
@@ -50,7 +51,7 @@ export default function StockistPage() {
                     <td style={cell}>{l.category}</td>
                     <td style={num} className="num">{formatFcfa(l.investment)}</td>
                     <td style={num} className="num">{Math.round(l.rate * 1000) / 10}%</td>
-                    <td style={cell}>{l.renewal === null ? "Unlimited" : `${l.renewal * 100}% of capital`}</td>
+                    <td style={cell}>{l.renewal === null ? "Unlimited" : `At ${l.renewal * 100}% of capital in commissions`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -62,25 +63,28 @@ export default function StockistPage() {
       <section className="section section--tight">
         <div className="shell" style={{ display: "grid", gap: "clamp(24px, 4vw, 48px)", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
           <div>
-            <h2 style={{ fontSize: "var(--t-l)", marginBottom: "0.4em" }}>Stockist account and back office</h2>
+            <h2 style={{ fontSize: "var(--t-l)", marginBottom: "0.4em" }}>Your Stockist Back Office</h2>
             <p>
-              Every investor gets a personal stockist account with a dedicated back office. The products
-              DHI delivers to you and every destocking you make are recorded and tracked there.
+              Buy a plan from your member area; as soon as DHI confirms the payment, your Stockist Back Office
+              opens on your account.
             </p>
             <p>
-              The bonus of your level is applied to the products effectively destocked and recorded in your
-              back office, once DHI confirms them.
+              Members buy online with their own username, and their products stay linked to it. When one comes
+              to your centre, you enter their username and see what they bought, already collected and can
+              still collect. You validate what you hand over, their balance updates, and your commission is
+              credited straight away. Every collection is recorded with the member, your centre, the
+              quantities, the date and the time.
             </p>
             <p className="num" style={{ fontWeight: 700 }}>
-              Investment → Stockist account → Product destocking → Back office → Bonus
+              Member buys online → comes to your centre → you validate → you earn on the PV
             </p>
           </div>
           <div>
             <h2 style={{ fontSize: "var(--t-l)", marginBottom: "0.4em" }}>Capital renewal</h2>
             <p>
-              Discovery, Essential and Primo Shop destock up to 100%, 150% and 200% of their capital; at that
-              threshold the capital is renewed to open a new cycle. Super Shop and Wholesaler Shop have no
-              threshold.
+              Discovery, Essential and Primo Shop renew their capital once their commissions reach 100%, 150%
+              and 200% of it; you keep serving members, and the commission starts again with the new cycle.
+              Super Shop and Wholesaler Shop are unlimited.
             </p>
           </div>
         </div>
@@ -102,9 +106,14 @@ export default function StockistPage() {
           <p style={{ marginTop: 24 }}>
             <strong>Health · Wellness · Prosperity.</strong> DHI International, your partner in success.
           </p>
-          <Link href="/join" className="btn btn--ink">
-            Become a member
-          </Link>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <Link href="/dashboard/stockiste" className="btn btn--ink">
+              Buy a stockist plan
+            </Link>
+            <Link href="/join" className="btn">
+              Become a member
+            </Link>
+          </div>
         </div>
       </section>
     </>

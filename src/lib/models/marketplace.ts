@@ -134,18 +134,22 @@ export type OrderItem = {
   lineTotal: number;
   pv: number;
   affiliateBps: number;
+  /** Units already handed over at a stockist centre. */
+  collected?: number;
 };
 
 export interface OrderDoc {
   _id: mongoose.Types.ObjectId;
   number: string;
-  kind: "package" | "marketplace" | "upgrade";
+  kind: "package" | "marketplace" | "upgrade" | "stockist";
   /** Upgrade orders: the pack the member is leaving. */
   fromPackage?: string | null;
   buyer: string | null;
   guest?: { name: string; phone: string; email?: string } | null;
   shipping?: { address: string; city: string; notes?: string } | null;
   packageId?: string | null;
+  /** Stockist plan purchases: the level bought and the centre it opens. */
+  stockist?: { level: string; center: string; city: string; renewal: boolean } | null;
   items: OrderItem[];
   subtotal: number;
   discount: number;
@@ -173,6 +177,7 @@ const OrderItemSchema = new Schema<OrderItem>(
     lineTotal: Number,
     pv: Number,
     affiliateBps: Number,
+    collected: { type: Number, default: 0 },
   },
   { _id: false }
 );
@@ -180,7 +185,7 @@ const OrderItemSchema = new Schema<OrderItem>(
 const OrderSchema = new Schema<OrderDoc>(
   {
     number: { type: String, required: true, unique: true },
-    kind: { type: String, enum: ["package", "marketplace", "upgrade"], required: true },
+    kind: { type: String, enum: ["package", "marketplace", "upgrade", "stockist"], required: true },
     fromPackage: { type: String, default: null },
     buyer: { type: String, default: null },
     guest: {
@@ -192,6 +197,10 @@ const OrderSchema = new Schema<OrderDoc>(
       default: null,
     },
     packageId: { type: String, default: null },
+    stockist: {
+      type: new Schema({ level: String, center: String, city: String, renewal: Boolean }, { _id: false }),
+      default: null,
+    },
     items: { type: [OrderItemSchema], default: [] },
     subtotal: { type: Number, required: true },
     discount: { type: Number, required: true },
@@ -234,6 +243,12 @@ OrderSchema.index(
 OrderSchema.index(
   { buyer: 1, kind: 1, status: 1 },
   { unique: true, partialFilterExpression: { kind: "upgrade", status: "pending" } }
+);
+
+// At most one stockist plan waiting for payment per member.
+OrderSchema.index(
+  { kind: 1, buyer: 1, status: 1 },
+  { unique: true, partialFilterExpression: { kind: "stockist", status: "pending" } }
 );
 
 export const Order =

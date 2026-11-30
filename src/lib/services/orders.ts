@@ -18,6 +18,7 @@ import { getRules, type Rules } from "./rules";
 import { BusinessError, withTx } from "./tx";
 import { approveBonus, recordBonus, reverseBonus } from "./wallet";
 import { settleUpline } from "./settle";
+import { applyStockistOrder } from "./stockist";
 import { checkMaintenance, fastShopWindow } from "./maintenance";
 import { applyUpgrade } from "./upgrade";
 import { payPurchaseBonuses, reversePurchaseBonuses } from "./purchaseBonus";
@@ -223,7 +224,7 @@ const UPGRADE_FLOW: Record<OrderStatus, OrderStatus[]> = {
 };
 
 export const allowedNext = (s: OrderStatus, kind: OrderDoc["kind"] = "marketplace") =>
-  (kind === "upgrade" ? UPGRADE_FLOW : FLOW)[s];
+  (kind === "upgrade" || kind === "stockist" ? UPGRADE_FLOW : FLOW)[s];
 
 const LABEL: Record<OrderStatus, string> = {
   pending: "en attente",
@@ -249,11 +250,14 @@ export async function setOrderStatus(
 ) {
   return withTx(async (session) => {
     const order = await Order.findById(orderId).session(session);
-    if (!order || (order.kind !== "marketplace" && order.kind !== "upgrade")) {
+    if (!order || order.kind === "package") {
       throw new BusinessError("Commande introuvable.", 404);
     }
     if (!allowedNext(order.status, order.kind).includes(to)) {
       throw new BusinessError(`Impossible de passer de « ${LABEL[order.status]} » à « ${LABEL[to]} ».`);
+    }
+    if ((to === "cancelled" || to === "refunded") && order.items.some((i) => (i.collected ?? 0) > 0) && order.status !== "delivered") {
+      throw new BusinessError("Des produits de cette commande ont déjà été retirés chez un stockiste.", 409);
     }
     const from = order.status;
     const wasPaid = order.paymentStatus === "paid";
@@ -273,6 +277,10 @@ export async function setOrderStatus(
 
     if (updated.kind === "upgrade") {
       if (to === "confirmed") await applyUpgrade(updated, by, session);
+      return updated.toObject() as OrderDoc;
+    }
+    if (updated.kind === "stockist") {
+      if (to === "confirmed") await applyStockistOrder(updated.toObject() as OrderDoc, by, session);
       return updated.toObject() as OrderDoc;
     }
     if (to === "confirmed") await onPaid(updated, by, session);
@@ -356,6 +364,22 @@ async function onPaid(order: OrderDoc, by: string, session: ClientSession) {
       );
     }
   }
+}
+
+/**
+ * A paid order whose products were all handed over at a Stockist Centre:
+ * it is delivered, which releases the affiliate commission like a delivery.
+ */
+export async function markCollected(orderId: string, center: string, by: string, session: ClientSession) {
+  const updated = await Order.findOneAndUpdate(
+    { _id: orderId, status: { $in: ["confirmed", "processing"] } },
+    {
+      $set: { status: "delivered" },
+      $push: { history: { status: "delivered", at: new Date(), by, note: `Retirée chez ${center}` } },
+    },
+    { new: true, session }
+  ).lean<OrderDoc>();
+  if (updated) await onDelivered(updated, by, session);
 }
 
 async function onDelivered(order: OrderDoc, by: string, session: ClientSession) {
